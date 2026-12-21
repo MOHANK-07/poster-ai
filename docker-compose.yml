@@ -1,0 +1,71 @@
+services:
+  db:
+    image: postgres:19
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-posterai}
+      POSTGRES_USER: ${POSTGRES_USER:-posterai}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  backend:
+    build: ./backend
+    environment:
+      POSTGRES_HOST: db
+      ASSET_ROOT: /var/lib/posterai/assets
+      CLOUDFLARE_ACCOUNT_ID: ${CLOUDFLARE_ACCOUNT_ID:-}
+      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:-}
+      CLOUDFLARE_TEXT_MODEL: ${CLOUDFLARE_TEXT_MODEL:-}
+      CLOUDFLARE_VISION_MODEL: ${CLOUDFLARE_VISION_MODEL:-}
+      CLOUDFLARE_IMAGE_MODEL: ${CLOUDFLARE_IMAGE_MODEL:-}
+      CLOUDFLARE_BASE_URL: ${CLOUDFLARE_BASE_URL:-}
+      CLOUDFLARE_WORKERS_FREE_CONFIRMED: ${CLOUDFLARE_WORKERS_FREE_CONFIRMED:-false}
+      ASSET_MAX_BYTES: ${ASSET_MAX_BYTES:-5242880}
+      POSTGRES_DB: ${POSTGRES_DB:-posterai}
+      POSTGRES_USER: ${POSTGRES_USER:-posterai}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      SESSION_SECONDS: ${SESSION_SECONDS:-86400}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_TLS: ${SMTP_TLS:-starttls}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./backend:/srv/backend
+      - brand_assets:/var/lib/posterai/assets
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=4)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+  frontend:
+    build: ./frontend
+    environment:
+      API_BASE_URL: http://backend:8000
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000}
+      NEXT_TELEMETRY_DISABLED: "1"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./frontend/app:/srv/frontend/app
+    depends_on:
+      backend:
+        condition: service_healthy
+volumes:
+  pgdata:
+  brand_assets:
