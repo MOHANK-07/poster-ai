@@ -38,8 +38,6 @@ flowchart TD
 
 Solid arrows show the normal path. Dashed arrows show the single optional fallback for each eligible failure.
 
-[Download PNG](docs/images/posterai-models-linkedin.png) · [Editable SVG](docs/images/posterai-models-linkedin.svg)
-
 
 ## Local Development Setup
 
