@@ -42,6 +42,10 @@ async function test() {
     await link("Business");
     for (const name of ["Cafe", "Bakery"]) {
       await field("Business name").fill(name);
+      if (name === "Cafe")
+        await page
+          .getByRole("combobox", { name: "Category" })
+          .selectOption("Cafe");
       await button("Add business");
       await page.getByRole("heading", { name, exact: true }).waitFor();
     }
@@ -50,9 +54,12 @@ async function test() {
       .first()
       .click();
     await field("Business name").fill("Garden Cafe");
+    const category = page.getByRole("combobox", { name: "Category" });
+    assert.equal(await category.inputValue(), "Cafe");
+    await category.selectOption("Restaurant");
     await button("Apply changes");
     await link("Workspace");
-    const select = page.getByRole("combobox");
+    const select = page.getByRole("combobox", { name: "Business (optional)" });
     assert.equal(await select.inputValue(), "0");
     assert.equal(await field("Poster idea").inputValue(), "Coffee morning");
     await select.selectOption("1");
@@ -105,6 +112,7 @@ async function test() {
     await button("Generate");
     await preview.waitFor();
     assert.equal(sent[1].business.name, "Garden Cafe");
+    assert.equal(sent[1].business.category, "Restaurant");
     assert(sent[1].reference.startsWith("data:image/png;base64,"));
     assert.equal(sent.length, 2);
     await link("Dashboard");

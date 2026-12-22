@@ -4,19 +4,50 @@
 
 PosterAI creates promotional PNGs from a typed or dictated brief. Open Workspace directly, optionally add and select a business, choose a format and reference image, then generate and download. Refreshing or closing the tab clears the brief, businesses and preview. Dashboard intentionally contains no history.
 
-## Agent workflow
+## PosterAI – AI Agent Workflow
 
 ```mermaid
-flowchart LR
-  A["Next.js · temporary brief"] --> B["FastAPI · validate input and pixels"]
-  B --> C{"LangGraph · reference supplied?"}
-  C -->|Yes| D["Vision · extract visual notes"]
-  D --> E["Prompt engineering"]
-  C -->|No| E
-  E --> F["Cloudflare FLUX.2 · generate artwork"]
-  F --> G["Pillow · fit dimensions and apply logo"]
-  G --> H["PNG response · preview and download"]
+flowchart TD
+  Brief["Instructions, format and optional business"] --> Ref["reference · check for a reference image"]
+  Ref -->|Image present| Vision["vision · ask the vision model for visual notes"]
+  Ref -->|No image| Prompt["prompt · ask the text model for creative direction"]
+  Vision -->|Visual notes| Prompt
+  Prompt --> Image["image · format the prompt and call the image model"]
+  Image -->|Artwork| Render["Pillow · fit the canvas and apply the optional logo"]
+  Render -->|Final PNG| Preview["Show the poster"]
+  Vision -.-> Failure["Unresolved error · return a safe message"]
+  Prompt -.-> Failure
+  Image -.-> Failure
+  Render -.-> Failure
+  classDef graphStep fill:#29242f,stroke:#c6a0ff,color:#fff
+  class Ref,Vision,Prompt,Image graphStep
 ```
+
+The four violet boxes are nodes in one sequential LangGraph workflow. Only `vision` is conditional. The `prompt` node combines the brief and selected business details with any visual notes. The `image` node can also send the prepared reference to the image model. Pillow runs inside that node after inference. Dashed arrows show exceptions handled by FastAPI outside the graph.
+
+## PosterAI – Backend Processing Workflow
+
+```mermaid
+flowchart TD
+  UI["Next.js · brief, business, format and images"] --> API["POST /api/generate"]
+  API --> Check["Check origin, limits, brief, pixels and configuration"]
+  Check -->|Rejected| Error["Sanitized JSON error"]
+  Check -->|Valid| Graph["Invoke LangGraph without checkpoints"]
+  Graph --> Language["Workers AI · vision or text"]
+  Language -. Eligible failure per call .-> Cerebras["Cerebras · one optional fallback"]
+  Language -->|Success| LanguageResult{"Result type?"}
+  Cerebras -->|Success| LanguageResult
+  LanguageResult -->|Vision notes · run text next| Language
+  LanguageResult -->|Text direction| Art["Workers AI · FLUX.2"]
+  Art -. Eligible failure .-> Second["Second Cloudflare account"]
+  Art -->|Artwork| Pillow["Pillow · compose PNG in memory"]
+  Second -->|Artwork| Pillow
+  Pillow --> Response["HTTP 200 · image/png · no-store"]
+  Response --> Browser["Preview and download latest PNG in memory"]
+  Graph -. Unhandled generation failure .-> Error
+```
+
+This view follows the HTTP request across the browser, FastAPI and provider boundaries. Each eligible language call can fall back to Cerebras once. Artwork can use a second configured Cloudflare account for transient failures. A daily image quota error does not trigger that switch. No login, database, poster history or permanent file URL is involved.
 
 The shared App Router layout holds React state in one tab. Only the selected business is included. Voice input uses the browser's speech recognition service where available. Each generation uses a fresh LangGraph invocation without checkpoints or tracing. Workers AI handles language and image requests. The existing optional Cerebras fallback is limited to eligible language failures. The optional second Workers Free account handles eligible artwork failures. Logo pixels stay out of model requests.
 

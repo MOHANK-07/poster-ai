@@ -9,23 +9,59 @@ import {
   type Business,
 } from "../components/visit";
 
+const categories = {
+  "Food & hospitality": ["Restaurant", "Cafe", "Bakery", "Food Truck", "Hotel"],
+  "Shopping & retail": [
+    "Grocery Store",
+    "Supermarket",
+    "Clothing & Fashion",
+    "Jewellery",
+    "Electronics",
+    "Retail Store",
+  ],
+  "Health & personal care": [
+    "Beauty Salon",
+    "Spa & Wellness",
+    "Healthcare & Medical",
+    "Fitness & Gym",
+  ],
+  "Education & business": [
+    "Education & Training",
+    "Technology & IT Services",
+    "Professional Services",
+  ],
+  "Property & home": [
+    "Real Estate",
+    "Home Services",
+    "Construction",
+    "Furniture & Home Decor",
+  ],
+  "Travel & events": [
+    "Automobile & Repair",
+    "Travel & Tourism",
+    "Event Management",
+    "Photography",
+  ],
+};
+
 const fields = [
-  ["name", "Business name", 140],
-  ["category", "Category", 140],
-  ["branch", "Branch", 140],
-  ["phone", "Phone numbers", 254],
-  ["email", "Email", 254],
-  ["website", "Website", 500],
-  ["address", "Address", 500],
-  ["city", "City", 140],
-  ["state", "State", 140],
-  ["postal_code", "Postal code", 32],
-  ["country", "Country", 140],
-] as const;
-const notes = [
-  ["description", "Description", 2000],
-  ["products", "Products or services", 4000],
-  ["promotion", "Promotional details", 4000],
+  ["name", "Business name", 140, "e.g., Foody Restaurant"],
+  ["category", "Category", 140, "Select a category"],
+  ["branch", "Branch", 140, "e.g., Main Branch"],
+  ["phone", "Phone numbers", 254, "e.g., +91 99999 88888"],
+  ["email", "Email", 254, "e.g., contact@example.com"],
+  ["website", "Website", 500, "e.g., https://www.example.com"],
+  ["address", "Address", 500, "e.g., 37 Main Road, Near Bus Stand"],
+  ["city", "City", 140, "e.g., Dindigul"],
+  ["state", "State", 140, "e.g., Tamil Nadu"],
+  ["postal_code", "Postal code", 32, "e.g., 624001"],
+  ["country", "Country", 140, "e.g., India"],
+  [
+    "description",
+    "Description",
+    2000,
+    "e.g., A family restaurant serving authentic South Indian food.",
+  ],
 ] as const;
 
 export default function Businesses() {
@@ -84,7 +120,7 @@ export default function Businesses() {
               const form = e.currentTarget;
               const data = new FormData(form);
               const business: Business = { name: "" };
-              for (const [key] of [...fields, ...notes]) {
+              for (const [key] of fields) {
                 const value = String(data.get(key) ?? "").trim();
                 if (value) business[key] = value;
               }
@@ -112,38 +148,73 @@ export default function Businesses() {
             }}
           >
             <div className="profile-details">
-              {fields.map(([key, label, max]) => (
-                <label key={key}>
-                  {label}
-                  <input
-                    name={key}
-                    required={key === "name"}
-                    type={
-                      key === "email"
-                        ? "email"
-                        : key === "website"
-                          ? "url"
-                          : "text"
-                    }
-                    maxLength={max}
-                    defaultValue={String(current?.[key] ?? "")}
-                  />
-                </label>
-              ))}
+              {fields.map(([key, label, max, placeholder]) => {
+                const props = {
+                  name: key,
+                  defaultValue: String(current?.[key] ?? ""),
+                };
+                if (key === "category")
+                  return (
+                    <label key={key}>
+                      {label}
+                      <select {...props}>
+                        <option value="">{placeholder}</option>
+                        {Object.entries(categories).map(([group, options]) => (
+                          <optgroup key={group} label={group}>
+                            {options.map((option) => (
+                              <option key={option} value={option}>
+                                {option}
+                              </option>
+                            ))}
+                          </optgroup>
+                        ))}
+                        <option value="Other">Other</option>
+                      </select>
+                    </label>
+                  );
+                if (key === "address" || key === "description")
+                  return (
+                    <label key={key} className="col-span-full">
+                      {label}
+                      <textarea
+                        {...props}
+                        rows={key === "address" ? 4 : 2}
+                        maxLength={max}
+                        placeholder={placeholder}
+                      />
+                    </label>
+                  );
+                return (
+                  <label key={key}>
+                    {label}
+                    <input
+                      {...props}
+                      required={key === "name"}
+                      type={
+                        key === "email"
+                          ? "email"
+                          : key === "website"
+                            ? "url"
+                            : "text"
+                      }
+                      maxLength={max}
+                      placeholder={placeholder}
+                    />
+                  </label>
+                );
+              })}
             </div>
-            {notes.map(([key, label, max]) => (
-              <label key={key}>
-                {label}
-                <textarea
-                  name={key}
-                  maxLength={max}
-                  defaultValue={String(current?.[key] ?? "")}
-                />
-              </label>
-            ))}
             <label>
               Logo (optional, up to 5 MB)
-              <input type="file" name="logo" accept={accept} />
+              <input
+                type="file"
+                name="logo"
+                accept={accept}
+                aria-describedby="logo-example"
+              />
+              <small id="logo-example">
+                PNG, JPEG or WebP, e.g., a transparent logo.png
+              </small>
             </label>
             {current?.logo && (
               <label>

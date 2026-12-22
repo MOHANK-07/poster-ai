@@ -12,9 +12,6 @@ export default function About() {
             Meet <span>PosterAI</span>
           </h1>
           <p>
-            <strong>Ideas deserve better than a blank canvas.</strong>
-          </p>
-          <p>
             PosterAI is an AI-powered creative platform that turns ideas into
             compelling promotional designs. It brings together natural-language
             understanding, visual intelligence, and generative AI to simplify
