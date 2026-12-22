@@ -153,7 +153,10 @@ def view(row: Workflow | None, render: Render | None = None) -> Result:
         retry_at = max(reset, retry_at) if retry_at else reset
     if code and ":" in code:
         kind, primary, secondary = code.split(":", 2)
-        if kind in LEGACY_PAIRS:
+        if kind == "cerebras":
+            code = primary if primary == "cloudflare_quota" else secondary
+            message = ERRORS.get(code)
+        elif kind in LEGACY_PAIRS:
             first, last = LEGACY_PAIRS[kind]
             message = f"{first}: {ERRORS.get(primary, ERRORS['workflow'])} {last}: {ERRORS.get(secondary, ERRORS['workflow'])}"
             code = secondary
@@ -226,7 +229,9 @@ def brief(item: Poster) -> dict:
     }
 
 
-def record_failure(exc: Exception, thread: str, stage: str) -> str:
+def record_failure(
+    exc: Exception, thread: str, stage: str, image_model: str = ""
+) -> str:
     service, code, status = "langgraph", "workflow", None
     if isinstance(exc, DATABASE_ERRORS):
         service = code = "database"
@@ -243,7 +248,22 @@ def record_failure(exc: Exception, thread: str, stage: str) -> str:
             "storage" if code in {"reference", "logo", "storage"} else "cloudflare"
         )
     if not isinstance(exc, Failure) or not exc.service:
-        log_failure(service, code, thread, status, stage)
+        if stage == "image" and isinstance(exc, provider.Failure):
+            log_failure(
+                service,
+                code,
+                thread,
+                status,
+                stage,
+                model=image_model
+                if image_model in {provider.MODEL, provider.KLEIN_9B}
+                else None,
+                message=provider.MESSAGES[code],
+            )
+        else:
+            log_failure(service, code, thread, status, stage)
+    if isinstance(exc, Failure) and exc.primary:
+        code = f"cerebras:{exc.primary.code}:{code}"
     failure = f"{stage}/{code}"
     if isinstance(exc, (Failure, provider.Failure)) and exc.retry_at is not None:
         failure += "|" + exc.retry_at.isoformat()
@@ -337,7 +357,7 @@ def run(
                 db.commit()
     except Exception as exc:  # noqa: BLE001 - sanitize all background task errors
         # Roll back graph writes and staged files first. Only fail this revision.
-        failure = record_failure(exc, thread, stage)
+        failure = record_failure(exc, thread, stage, settings.cloudflare_image_model)
         try:
             with sessions() as db:
                 changed = db.execute(

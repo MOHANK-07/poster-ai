@@ -9,6 +9,7 @@ import httpx
 import pytest
 from PIL import Image
 from pydantic import SecretStr
+from sqlalchemy import select
 
 from app.images import provider
 from app.main import settings
@@ -23,6 +24,7 @@ RUN = providers.BASE_URL + "/accounts/" + "a" * 32 + "/ai/run/"
 @pytest.fixture()
 def api(monkeypatch):
     for key, value in {
+        "cerebras_api_key": None,
         "cloudflare_image_model": provider.KLEIN_9B,
         "cloudflare_text_model": providers.TEXT_MODEL,
         "cloudflare_vision_model": providers.VISION_MODEL,
@@ -37,6 +39,7 @@ def api(monkeypatch):
 
     def handle(self, request):
         assert str(request.url) in {
+            providers.CEREBRAS_URL,
             RUN + provider.KLEIN_9B,
             RUN + providers.TEXT_MODEL,
             RUN + providers.VISION_MODEL,
@@ -340,3 +343,152 @@ def test_vision_requires_its_own_model_opt_in(api, monkeypatch):
     with pytest.raises(providers.Failure, match="configuration"):
         api(image=picture())
     assert not api.requests
+
+
+@pytest.fixture()
+def trial(api, monkeypatch):
+    monkeypatch.setattr(settings, "cerebras_api_key", SecretStr("fake-trial-key"))
+    return api
+
+
+def cerebras(content="Plain direction"):
+    return httpx.Response(
+        200,
+        json={"choices": [{"finish_reason": "stop", "message": {"content": content}}]},
+    )
+
+
+@pytest.mark.parametrize("vision", [False, True])
+@pytest.mark.parametrize(
+    "reply",
+    [
+        error(429),
+        error(500),
+        error(502),
+        error(503),
+        error(504),
+        error(408),
+        httpx.ConnectError("private-test-value"),
+        httpx.ReadTimeout("private-test-value"),
+        completion([]),
+        "  ",
+        httpx.Response(200, content=b"invalid"),
+    ],
+)
+def test_trial_fallback(trial, vision, reply, caplog):
+    assert (
+        trial(reply, cerebras(), image=picture() if vision else None)
+        == "Plain direction"
+    )
+    first, second = trial.requests
+    assert str(second.url) == providers.CEREBRAS_URL
+    assert second.headers["authorization"] == "Bearer fake-trial-key"
+    body = json.loads(second.content)
+    assert body["messages"] == json.loads(first.content)["messages"]
+    assert body["model"] == ("qwen-3.8-27b" if vision else "gpt-oss-120b")
+    assert body["max_completion_tokens"] <= 2048 and "max_tokens" not in body
+    assert second.content.count(b"data:image/png;base64,") == int(vision)
+    primary, backup = [json.loads(r.message) for r in caplog.records[-2:]]
+    assert primary["fallback_attempted"] and primary["fallback_model"] == body["model"]
+    assert backup["fallback_result"] == "success"
+    assert backup["stage"] == ("vision" if vision else "prompt")
+    for secret in ("private", "fake-trial-key", "data:image", "Plain direction"):
+        assert secret not in caplog.text
+
+
+@pytest.mark.parametrize(
+    "reply,code",
+    [
+        (error(401), "credentials"),
+        (error(403), "credentials"),
+        (error(400), "request"),
+        (error(422), "request"),
+        (error(400, "safety"), "refusal"),
+        (error(404), "unavailable"),
+        (RuntimeError("private-test-value"), "workflow"),
+        (ValueError("private-test-value"), "workflow"),
+    ],
+)
+def test_trial_not_recoverable(trial, reply, code, caplog):
+    with pytest.raises(providers.Failure, match=code):
+        trial(reply)
+    assert len(trial.requests) == 1
+    assert "private-test-value" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    "reply,code",
+    [
+        (error(401), "credentials"),
+        (error(429), "rate"),
+        (error(503), "provider"),
+        (cerebras(" "), "response"),
+        (cerebras("fake-trial-key"), "response"),
+        (httpx.ReadTimeout("private"), "timeout"),
+    ],
+)
+def test_both_failures(trial, reply, code, caplog):
+    original = httpx.ConnectError("private")
+    with pytest.raises(providers.Failure) as caught:
+        trial(original, reply)
+    failure = caught.value
+    assert failure.service == "cerebras" and failure.code == code
+    assert (
+        failure.primary.service == "cloudflare"
+        and failure.primary.__cause__ is original
+    )
+    assert len(trial.requests) == 2
+    assert json.loads(caplog.records[-1].message)["fallback_result"] == "failed"
+    assert "private" not in caplog.text and "fake-trial-key" not in caplog.text
+
+
+def test_trial_workflow(owned, trial):
+    c = project(owned, True)
+    trial.responses.extend(
+        [
+            error(503),
+            cerebras("Blue diagonal style"),
+            error(429),
+            cerebras("Final direction"),
+            png(),
+        ]
+    )
+    c.action()
+    assert c.state()["status"] == "ready"
+    assert [str(r.url) for r in trial.requests] == [
+        RUN + providers.VISION_MODEL,
+        providers.CEREBRAS_URL,
+        RUN + providers.TEXT_MODEL,
+        providers.CEREBRAS_URL,
+        RUN + provider.KLEIN_9B,
+    ]
+    assert b"Blue diagonal style" in trial.requests[3].content
+    assert b"Final direction" in trial.requests[4].content
+
+
+def test_double_failure_persisted(owned, trial):
+    from app.workflow.models import Workflow
+
+    c = project(owned)
+    trial.responses.extend([error(429, headers={"Retry-After": "120"}), error(503)])
+    c.action()
+    state = c.state()
+    assert state["stage"] == "prompt" and state["error_code"] == "provider"
+    assert not state["retryable"] and state["retry_at"]
+    assert "private-test-value" not in str(state)
+    assert c.db.scalar(
+        select(Workflow.failure).where(Workflow.poster_id == int(c.path.split("/")[-1]))
+    ).startswith("prompt/cerebras:rate:provider|")
+    assert len(trial.requests) == 2
+
+
+def test_image_never_falls_back(owned, trial, caplog):
+    c = project(owned)
+    trial.responses.extend(["Success", error(503)])
+    c.action()
+    assert c.state()["stage"] == "image"
+    assert [str(r.url) for r in trial.requests] == [
+        RUN + providers.TEXT_MODEL,
+        RUN + provider.KLEIN_9B,
+    ]
+    assert provider.KLEIN_9B in caplog.text

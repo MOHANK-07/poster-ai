@@ -23,6 +23,9 @@ def log_failure(
     workflow_id: str | None = None,
     status: int | None = None,
     stage: str | None = None,
+    *,
+    model: str | None = None,
+    message: str | None = None,
 ) -> None:
     # Only internal enums and generated identifiers. Never include exception text.
     generation_logger.warning(
@@ -34,6 +37,11 @@ def log_failure(
                 "workflow_id": workflow_id or str(uuid4()),
                 "http_status": status,
                 "stage": stage,
+                **(
+                    {"model": model, "message": message, "fallback_attempted": False}
+                    if message
+                    else {}
+                ),
             }
         )
     )

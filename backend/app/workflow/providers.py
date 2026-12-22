@@ -1,4 +1,4 @@
-"""Direct Workers AI plain-text generation with one POST per operation."""
+"""Workers AI first, with one optional Cerebras attempt per language node."""
 
 import base64
 import json
@@ -18,6 +18,9 @@ from app.images.provider import BASE_URL, retry_deadline
 
 TEXT_MODEL = "@cf/openai/gpt-oss-120b"
 VISION_MODEL = "@cf/qwen/qwen3.8-27b"
+CEREBRAS_URL = "https://api.cerebras.ai/v1/chat/completions"
+CEREBRAS_TEXT = "gpt-oss-120b"
+CEREBRAS_VISION = "qwen-3.8-27b"
 # Documented Workers AI codes only. Arbitrary response data stays out of logs.
 KNOWN_CODES = {"3006", "3007", "3008", "3036", "3040", "3042", "5028", "5035"}
 
@@ -56,6 +59,7 @@ ERRORS = {
 
 class Failure(Exception):
     def __init__(self, code: str, status: int | None = None, stage: str | None = None):
+        self.primary: Failure | None = None
         self.provider_code: str | None = None
         self.retry_at: datetime | None = None
         self.service: str | None = None
@@ -154,12 +158,14 @@ def configured(settings: Settings, *, vision: bool = False) -> bool:
     )
 
 
-def workers_chat(
+def chat(
     settings: Settings,
     prompt: str,
     data: str,
     image: bytes | None,
     model: str,
+    *,
+    fallback: bool,
 ) -> tuple[str, dict[str, int]]:
     if not settings.cloudflare_workers_free_confirmed:
         raise Failure("plan")
@@ -178,15 +184,27 @@ def workers_chat(
                 },
             },
         ]
-    token = settings.cloudflare_api_token.get_secret_value()
-    account = settings.cloudflare_account_id.get_secret_value()
-    if image is not None:
-        limits = {"max_completion_tokens": 4096, "reasoning_effort": "low"}
+    if fallback:
+        if not settings.cerebras_api_key:
+            raise Failure("configuration")
+        token = settings.cerebras_api_key.get_secret_value()
+        url = CEREBRAS_URL
+        limits = {
+            "model": model,
+            "max_completion_tokens": 1536 if image else 2048,
+            "reasoning_effort": "low",
+        }
     else:
-        limits = {"max_tokens": 4096}
+        token = settings.cloudflare_api_token.get_secret_value()
+        account = settings.cloudflare_account_id.get_secret_value()
+        url = f"{BASE_URL}/accounts/{account}/ai/run/{model}"
+        if image is not None:
+            limits = {"max_completion_tokens": 4096, "reasoning_effort": "low"}
+        else:
+            limits = {"max_tokens": 4096}
     request = httpx.Request(
         "POST",
-        f"{BASE_URL}/accounts/{account}/ai/run/{model}",
+        url,
         headers={"Authorization": f"Bearer {token}", "Accept-Encoding": "identity"},
         json={
             "messages": [
@@ -210,6 +228,8 @@ def workers_chat(
             if monotonic() > deadline:
                 raise Failure("timeout", status)
             if len(raw) + len(chunk) > 1_000_000:
+                if not response.is_success:
+                    raise classify(status, None, None, vision=image is not None)
                 raise Failure("response", status)
             raw.extend(chunk)
         try:
@@ -227,7 +247,10 @@ def workers_chat(
             or (isinstance(payload, dict) and payload.get("success") is False)
         ):
             failure = classify(
-                status, errors, error_code(errors), vision=image is not None
+                status,
+                errors,
+                None if fallback else error_code(errors),
+                vision=image is not None,
             )
             if failure.code in {
                 "rate",
@@ -241,10 +264,20 @@ def workers_chat(
                 )
             raise failure
 
-    if not isinstance(payload, dict) or not isinstance(
-        result := payload.get("result"), dict
-    ):
+    if not isinstance(payload, dict):
         raise Failure("response", status)
+    result = payload if fallback else payload.get("result")
+    if not isinstance(result, dict) or (fallback and "choices" not in result):
+        raise Failure("response", status)
+    try:
+        return parse_result(result, status, settings)
+    except (TypeError, KeyError, IndexError, AttributeError) as exc:
+        raise Failure("response", status) from exc
+
+
+def parse_result(
+    result: dict, status: int, settings: Settings
+) -> tuple[str, dict[str, int]]:
     if "choices" in result:
         choice = result["choices"][0]
         message = choice["message"]
@@ -270,8 +303,14 @@ def workers_chat(
             r"<(?:think|analysis)>|[\x00-\x08\x0b\x0c\x0e-\x1f]", value, re.IGNORECASE
         )
         or len(value) > 65_536
-        or token in value
-        or account in value
+        or any(
+            secret and secret.get_secret_value() in value
+            for secret in (
+                settings.cloudflare_api_token,
+                settings.cloudflare_account_id,
+                settings.cerebras_api_key,
+            )
+        )
     ):
         raise Failure("response", status)
     usage = result.get("usage")
@@ -281,6 +320,19 @@ def workers_chat(
         if isinstance(usage, dict) and type(usage.get(key)) is int and usage[key] >= 0
     }
     return value, tokens
+
+
+def recoverable(failure: Failure) -> bool:
+    if failure.status in {400, 401, 402, 403, 404, 410, 413, 415, 422}:
+        return False
+    return failure.code in {
+        "rate",
+        "timeout",
+        "network",
+        "deadline",
+        "response",
+        "cloudflare_quota",
+    } or (failure.code == "provider" and failure.status in {500, 502, 503, 504})
 
 
 def complete(
@@ -295,60 +347,76 @@ def complete(
     if image is not None:
         image = reference_png(image, settings.asset_max_bytes)
     data = json.dumps(inputs, ensure_ascii=False)
-    model = VISION_MODEL if image is not None else TEXT_MODEL
-    failure = None
-    exception_type = None
-    usage = {}
-    started = monotonic()
-    try:
-        raw, usage = workers_chat(settings, prompt, data, image, model)
-    except Failure as exc:
-        failure = exc
-    except (httpx.TimeoutException, TimeoutError) as exc:
-        exception_type = type(exc).__name__
-        failure = Failure("timeout")
-    except (
-        httpx.NetworkError,
-        httpx.RemoteProtocolError,
-        ConnectionError,
-    ) as exc:
-        exception_type = type(exc).__name__
-        failure = Failure("network")
-    except (
-        ValueError,
-        TypeError,
-        KeyError,
-        IndexError,
-        AttributeError,
-    ) as exc:
-        exception_type = type(exc).__name__
-        failure = Failure("response", 200)
-    except httpx.HTTPError as exc:
-        exception_type = type(exc).__name__
-        failure = Failure("network")
-    generation_logger.log(
-        logging.WARNING if failure else logging.INFO,
-        json.dumps(
-            {
+    primary_model = VISION_MODEL if image else TEXT_MODEL
+    fallback_model = CEREBRAS_VISION if image else CEREBRAS_TEXT
+
+    def attempt(model: str, primary: Failure | None = None) -> str:
+        fallback = primary is not None
+        service = "cerebras" if fallback else "cloudflare"
+        started = monotonic()
+        failure = None
+        usage = {}
+        try:
+            raw, usage = chat(settings, prompt, data, image, model, fallback=fallback)
+            return raw.strip()
+        except Failure as exc:
+            failure = exc
+        except (httpx.TimeoutException, TimeoutError) as exc:
+            failure = Failure("timeout")
+            failure.__cause__ = exc
+        except (httpx.TransportError, ConnectionError) as exc:
+            failure = Failure("network")
+            failure.__cause__ = exc
+        except Exception as exc:  # noqa: BLE001 - sanitize unexpected errors without retrying
+            failure = Failure("workflow")
+            failure.__cause__ = exc
+        finally:
+            switching = bool(
+                not fallback
+                and failure
+                and recoverable(failure)
+                and settings.cerebras_api_key
+            )
+            event = {
                 "duration_ms": round((monotonic() - started) * 1000),
-                "exception_type": exception_type,
+                "exception_type": type(failure.__cause__ or failure).__name__
+                if failure
+                else None,
                 "provider_code": failure.provider_code if failure else None,
+                "message": ERRORS[failure.code] if failure else None,
                 **({"usage": usage} if usage else {}),
                 "has_image": bool(image),
                 "prompt_bytes": len(prompt.encode()),
                 "input_bytes": len(data.encode()),
                 "timestamp": datetime.now(UTC).isoformat(),
-                "service": "cloudflare",
+                "service": service,
                 "model": model,
                 "workflow_id": thread_id,
                 "stage": stage,
                 "category": failure.code if failure else "success",
                 "http_status": failure.status if failure else 200,
+                "fallback_attempted": fallback or switching,
+                "fallback_provider": "cerebras" if fallback or switching else None,
+                "fallback_model": fallback_model if fallback or switching else None,
+                "fallback_result": ("failed" if failure else "success")
+                if fallback
+                else ("starting" if switching else "skipped"),
             }
-        ),
-    )
-    if failure:
-        failure.service = "cloudflare"
+            generation_logger.log(
+                logging.WARNING if failure else logging.INFO, json.dumps(event)
+            )
+        failure.service = service
         failure.stage = stage
-        raise failure from None
-    return raw.strip()
+        failure.primary = primary
+        if primary and primary.retry_at:
+            failure.retry_at = max(
+                primary.retry_at, failure.retry_at or primary.retry_at
+            )
+        raise failure
+
+    try:
+        return attempt(primary_model)
+    except Failure as primary:
+        if not settings.cerebras_api_key or not recoverable(primary):
+            raise
+        return attempt(fallback_model, primary)
