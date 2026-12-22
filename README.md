@@ -6,12 +6,31 @@ PosterAI creates promotional PNGs from a typed or dictated brief. Open Workspace
 
 ## System Architecture
 
-![PosterAI architecture showing conditional vision analysis, model fallbacks, and direct PNG delivery](docs/images/posterai-architecture-linkedin.png)
+```mermaid
+flowchart TD
+  Brief("Poster brief") --> Ref("Reference image?")
+  Ref -->|Yes| Vision("Cloudflare Qwen Vision")
+  Ref -->|No| Text("Cloudflare GPT-OSS 120B")
+  Vision -. Eligible failure .-> VisionBackup("Cerebras Vision")
+  Vision --> Text
+  VisionBackup --> Text
+  Text -. Eligible failure .-> TextBackup("Cerebras GPT-OSS 120B")
+  Text --> Image("Cloudflare FLUX.2 Klein 9B")
+  TextBackup --> Image
+  Image -. Eligible failure .-> ImageBackup("Second Cloudflare Account")
+  Image --> Pillow("Pillow Processing")
+  ImageBackup --> Pillow
+  Pillow --> Output("PNG Preview and Download")
+  classDef step fill:#03294a,stroke:#263e53,color:#97cfff,stroke-width:2px
+  classDef decision fill:#00101e,stroke:#174466,color:#97cfff,stroke-dasharray:4 4,stroke-width:2px
+  class Brief,Vision,VisionBackup,Text,TextBackup,Image,ImageBackup,Pillow,Output step
+  class Ref decision
+  linkStyle default stroke:#929292,stroke-width:2px
+```
 
-- **AI Agent Workflow** follows the brief through LangGraph, showing when a reference image adds a vision step and how Pillow prepares the poster.
-- **Backend Architecture** traces a request from Next.js through FastAPI and the AI providers to a temporary PNG preview or a safe error message.
+Solid arrows show the normal path. Dashed arrows show the single optional fallback for each eligible failure.
 
-[Edit the SVG diagram](docs/images/posterai-architecture-linkedin.svg)
+[Download PNG](docs/images/posterai-architecture-linkedin.png) · [Editable SVG](docs/images/posterai-architecture-linkedin.svg)
 
 ## PosterAI – AI Agent Workflow
 
