@@ -1,7 +1,5 @@
 # PosterAI
 
-[Open the Render preview](https://posterai-lnqm.onrender.com) · [API health](https://posterai-lnqm.onrender.com/api/health)
-
 PosterAI creates promotional PNGs from a typed or dictated brief. Open Workspace directly, optionally add and select a business, choose a format and reference image, then generate and download. Refreshing or closing the tab clears the brief, businesses and preview. Dashboard intentionally contains no history.
 
 ## System Architecture
