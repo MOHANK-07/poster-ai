@@ -1,7 +1,7 @@
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
 
-from app.main import app, settings
+from tests.legacy_app import app, settings
 
 
 def test_postgres_health():
@@ -26,6 +26,8 @@ def test_cors():
     with TestClient(app) as client:
         origin = str(settings.frontend_url).rstrip("/")
         allowed = client.get("/api/health", headers={"Origin": origin})
-        denied = client.get("/api/health", headers={"Origin": "https://invalid.example"})
+        denied = client.get(
+            "/api/health", headers={"Origin": "https://invalid.example"}
+        )
         assert allowed.headers["access-control-allow-origin"] == origin
         assert "access-control-allow-origin" not in denied.headers

@@ -12,8 +12,8 @@ from pydantic import SecretStr
 from sqlalchemy import select
 
 from app.images import provider
-from app.main import settings
 from app.workflow import providers, routes
+from tests.legacy_app import settings
 from tests.test_business import picture
 from tests.test_posters import owned as owned  # noqa: PLC0414
 from tests.test_workflow import project

@@ -10,6 +10,9 @@ class Base(DeclarativeBase):
 
 def build_engine(settings: Settings) -> Engine:
     return create_engine(
-        settings.sqlalchemy_url, pool_pre_ping=True, pool_timeout=3,
-        connect_args={"connect_timeout": 3}, hide_parameters=True,
+        settings.sqlalchemy_url,
+        pool_pre_ping=True,
+        pool_timeout=3,
+        connect_args={"connect_timeout": 3},
+        hide_parameters=True,
     )

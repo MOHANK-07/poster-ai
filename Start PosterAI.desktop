@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Start PosterAI
-Comment=Start PostgreSQL, FastAPI and Next.js
+Comment=Start FastAPI and Next.js
 Exec="/home/mohan-kannan/Projects/poster-ai/start-posterai.sh"
 Terminal=true
 Icon=applications-development

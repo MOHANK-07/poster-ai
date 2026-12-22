@@ -4,7 +4,7 @@ import pytest
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
-from app.main import settings
+from tests.legacy_app import settings
 from tests.test_business import picture, signin, upload
 
 ROOT = "/api/posters"

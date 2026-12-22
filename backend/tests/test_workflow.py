@@ -5,8 +5,8 @@ from pydantic import SecretStr
 from sqlalchemy import text
 
 from app.images import provider
-from app.main import settings
 from app.workflow import prompts, providers, routes
+from tests.legacy_app import settings
 from tests.test_business import picture, signin
 from tests.test_posters import (
     add,

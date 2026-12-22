@@ -1,13 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Render supplies the HTTPS origin for the secure cookie and CSRF checks.
+# Restrict generation to the configured public origin.
 export FRONTEND_URL="${FRONTEND_URL:-${RENDER_EXTERNAL_URL:?Set FRONTEND_URL to the public HTTPS origin}}"
 
-(
-    cd backend
-    alembic upgrade head
-)
 
 (cd backend && exec uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log --no-proxy-headers) &
 api_pid=$!

@@ -13,7 +13,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL, make_url
 
 
-class Settings(BaseSettings):
+class GenerationSettings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=Path(__file__).resolve().parents[3] / ".env",
         env_ignore_empty=True,
@@ -32,8 +32,13 @@ class Settings(BaseSettings):
     cloudflare_image_model: str = ""
     cloudflare_base_url: str = ""
     cloudflare_workers_free_confirmed: bool = False
-    asset_root: Path = Path(__file__).resolve().parents[2] / ".assets"
     asset_max_bytes: int = Field(default=5242880, ge=1, le=52428800)
+
+
+class Settings(GenerationSettings):
+    """Legacy migration and regression harness only."""
+
+    asset_root: Path = Path(__file__).resolve().parents[2] / ".assets"
     secret_key: SecretStr = Field(min_length=32)
     cookie_secure: bool = True
     session_seconds: int = Field(default=86400, ge=60, le=2592000)

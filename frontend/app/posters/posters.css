@@ -599,3 +599,11 @@
     max-height: max(250px, calc(100svh - 335px));
   }
 }
+.desk .row label {
+  min-width: 0;
+  flex: 1 1 240px;
+}
+.desk fieldset > small {
+  color: var(--soft);
+  line-height: 1.6;
+}

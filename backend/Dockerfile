@@ -4,4 +4,4 @@ WORKDIR /srv/backend
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --reload --reload-dir app --no-access-log --no-proxy-headers"]
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --reload --reload-dir app --no-access-log --no-proxy-headers"]

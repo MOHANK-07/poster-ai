@@ -11,7 +11,7 @@ from pydantic import SecretStr
 from app.core.config import Settings
 from app.images import provider
 from app.images.composition import compose, prepare_reference
-from app.main import settings
+from tests.legacy_app import settings
 from tests.test_business import picture, signin, upload
 from tests.test_posters import add
 from tests.test_posters import owned as owned  # noqa: PLC0414

@@ -12,7 +12,7 @@ from time import monotonic
 import httpx
 from PIL import Image
 
-from app.core.config import Settings
+from app.core.config import GenerationSettings as Settings
 from app.core.errors import generation_logger
 from app.images.provider import BASE_URL, retry_deadline
 

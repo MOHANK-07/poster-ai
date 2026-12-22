@@ -11,3 +11,10 @@
 .postgres-local
 .postgres-tools
 .posterai-launch.lock
+
+backend/tests/
+backend/migrations/
+backend/app/auth/
+backend/app/**/routes.py
+backend/app/**/models.py
+backend/app/core/database.py

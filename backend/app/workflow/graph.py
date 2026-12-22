@@ -7,7 +7,7 @@ from langgraph.graph import END, START, StateGraph
 from starlette.datastructures import Headers
 
 from app.business.storage import Storage, sanitized
-from app.core.config import Settings
+from app.core.config import GenerationSettings as Settings
 from app.core.errors import Problem
 from app.images import composition
 from app.images.provider import Artwork
@@ -23,16 +23,17 @@ class State(TypedDict, total=False):
     visual_notes: str | None
     direction: str
     image_key: str
+    png: bytes
 
 
 class Nodes:
     def __init__(
         self,
         settings: Settings,
-        store: Storage,
+        store: Storage | None,
         thread_id: str,
         art: Artwork,
-        publish: Callable[[bytes], str],
+        publish: Callable[[bytes], str] | None,
         reference_key: str | None,
         logo_key: str | None,
         progress: Callable[[str], None],
@@ -50,6 +51,7 @@ class Nodes:
         self.progress = progress
 
     def asset(self, key: str, kind: str) -> bytes:
+        assert self.store is not None
         try:
             file = UploadFile(
                 BytesIO(self.store.read(key)),
@@ -64,6 +66,9 @@ class Nodes:
             raise Failure("storage" if exc.code == "storage" else kind) from None
 
     def reference_condition(self, state: State) -> dict:
+        if self.store is None:
+            # Public requests supply validated pixels directly, without lookup keys.
+            return {"visual_notes": None}
         if state["reference_id"] is not None:
             if not self.reference_key:
                 raise Failure("reference")
@@ -124,6 +129,8 @@ class Nodes:
             png = composition.compose(raw, size, self.logo)
         except (OSError, ValueError, OverflowError, MemoryError):
             raise ImageFailure("render") from None
+        if self.publish is None:
+            return {"png": png}
         self.progress("storage")
         return {"image_key": self.publish(png)}
 
@@ -137,7 +144,7 @@ def build(nodes: Nodes, saver):
     graph.add_edge(START, "reference")
     graph.add_conditional_edges(
         "reference",
-        lambda state: state["reference_id"] is not None,
+        lambda state: nodes.reference is not None,
         {True: "vision", False: "prompt"},
     )
     graph.add_edge("vision", "prompt")

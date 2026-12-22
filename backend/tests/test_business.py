@@ -6,7 +6,7 @@ from PIL import Image
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
-from app.main import settings
+from tests.legacy_app import settings
 
 ROOT = "/api/businesses"
 PHONE = {"type": "phone", "value": "+1 (202) 555-0114"}

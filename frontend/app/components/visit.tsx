@@ -1,0 +1,79 @@
+"use client";
+import {
+  createContext,
+  useContext,
+  useState,
+  useRef,
+  useEffect,
+  type ReactNode,
+} from "react";
+
+export type Business = {
+  name: string;
+  logo?: File;
+  [key: string]: string | File | undefined;
+};
+export const accept = "image/png,image/jpeg,image/webp";
+export function checkImage(file: File) {
+  return (
+    accept.split(",").includes(file.type) &&
+    file.size > 0 &&
+    file.size <= 5242880
+  );
+}
+function useStateForVisit() {
+  const [businesses, setBusinesses] = useState<Business[]>([]);
+  const [selected, select] = useState(-1);
+  const [instructions, setInstructions] = useState("");
+  const [file, setFile] = useState<File>();
+  const [preset, setPreset] = useState(1);
+  const [width, setWidth] = useState(1080);
+  const [height, setHeight] = useState(1350);
+  const [busy, setBusy] = useState(false);
+  const lock = useRef(false);
+  const [error, setError] = useState("");
+  const [poster, setPoster] = useState<Blob>();
+  const [url, setUrl] = useState("");
+  useEffect(() => {
+    if (!poster) {
+      setUrl("");
+      return;
+    }
+    const src = URL.createObjectURL(poster);
+    setUrl(src);
+    return () => URL.revokeObjectURL(src);
+  }, [poster]);
+  return {
+    businesses,
+    setBusinesses,
+    selected,
+    select,
+    instructions,
+    setInstructions,
+    file,
+    setFile,
+    preset,
+    setPreset,
+    width,
+    setWidth,
+    height,
+    setHeight,
+    busy,
+    setBusy,
+    lock,
+    error,
+    setError,
+    url,
+    setPoster,
+  };
+}
+const Context = createContext<ReturnType<typeof useStateForVisit> | null>(null);
+export function useVisit() {
+  const visit = useContext(Context);
+  if (!visit) throw new Error("Missing visit context");
+  return visit;
+}
+export default function Visit({ children }: { children: ReactNode }) {
+  const state = useStateForVisit();
+  return <Context.Provider value={state}>{children}</Context.Provider>;
+}

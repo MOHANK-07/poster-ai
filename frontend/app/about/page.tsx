@@ -1,19 +1,11 @@
 "use client";
-import { useEffect, useState } from "react";
 import { ArrowUpRight, Mail } from "lucide-react";
 import WorkspaceHeader from "../components/workspace-header";
-import { request } from "../[step]/api";
 const email = "mohank.exec@gmail.com";
 export default function About() {
-  const [user, setUser] = useState("");
-  useEffect(() => {
-    request("me")
-      .then((x) => setUser(x.username))
-      .catch(() => setUser(""));
-  }, []);
   return (
     <main className="workspace">
-      <WorkspaceHeader active="about" user={user} />
+      <WorkspaceHeader active="about" />
       <div className="wrap body narrow stack about">
         <div>
           <h1>

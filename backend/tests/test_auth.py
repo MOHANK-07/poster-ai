@@ -9,7 +9,7 @@ from app.auth import mail
 from app.auth.models import OTP, Ticket, User
 from app.auth.security import cookie_name, hasher, now
 from app.core.errors import Problem
-from app.main import app, settings
+from tests.legacy_app import app, settings
 
 PASSWORD = "Str0ng-example-password"
 NEW = "Another-Password-234"

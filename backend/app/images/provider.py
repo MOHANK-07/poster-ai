@@ -10,7 +10,7 @@ from typing import Protocol
 
 import httpx
 
-from app.core.config import Settings
+from app.core.config import GenerationSettings as Settings
 from app.core.errors import generation_logger
 
 MESSAGES = {

@@ -97,12 +97,16 @@ def install_errors(app: FastAPI) -> None:
 
     @app.middleware("http")
     async def safe_errors(request: Request, call_next):
-        if request.method == "POST" and (
-            (
-                request.url.path.startswith("/api/businesses/")
-                and request.url.path.endswith("/assets")
+        if (
+            hasattr(request.app.state, "sessions")
+            and request.method == "POST"
+            and (
+                (
+                    request.url.path.startswith("/api/businesses/")
+                    and request.url.path.endswith("/assets")
+                )
+                or request.url.path == "/api/posters/with-reference"
             )
-            or request.url.path == "/api/posters/with-reference"
         ):
             length = request.headers.get("content-length", "")
             if (

@@ -6,7 +6,6 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import sessionmaker
 
 from app.auth import mail
-from app.main import app, settings
 
 PASSWORD = "Str0ng-example-password"
 NEW = "Another-Password-234"
@@ -15,6 +14,8 @@ API = "/api/auth/"
 
 @pytest.fixture()
 def client(monkeypatch):
+    from tests.legacy_app import app, settings
+
     inbox = Mock()
     monkeypatch.setattr(mail, "deliver", inbox)
     with (

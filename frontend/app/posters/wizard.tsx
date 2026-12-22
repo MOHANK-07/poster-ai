@@ -1,23 +1,44 @@
+"use client";
 import { useEffect, useLayoutEffect, useState, useRef } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { ArrowUp, Plus, X, Sparkles } from "lucide-react";
-import { ApiError } from "../[step]/api";
-import { Creating, message } from "./poster-image";
-
-import { posters, Draft, generatePoster } from "./api";
+import { ArrowUp, Plus, X, Sparkles, Download } from "lucide-react";
+import { useVisit, checkImage } from "../components/visit";
 import Voice from "./voice";
-
 import Ratio, { presets } from "./ratio";
-export default function Wizard({ business }: { business: number }) {
-  const router = useRouter();
-  const [include, setInclude] = useState(false);
-  const [preset, setPreset] = useState(1);
+
+function encode(file?: File) {
+  if (!file) return undefined;
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error("Unable to read the image."));
+    reader.readAsDataURL(file);
+  });
+}
+export default function Wizard() {
+  const {
+    businesses,
+    selected,
+    select,
+    instructions,
+    setInstructions,
+    preset,
+    setPreset,
+    width,
+    setWidth,
+    height,
+    setHeight,
+    file,
+    setFile,
+    error,
+    setError,
+    lock,
+    busy,
+    setBusy,
+    url,
+    setPoster,
+  } = useVisit();
   const upload = useRef<HTMLInputElement>(null);
-
-  const [instructions, setInstructions] = useState("");
-
-  const [file, setFile] = useState<File>();
   const [preview, setPreview] = useState("");
 
   const format = presets[preset].format;
@@ -33,13 +54,7 @@ export default function Wizard({ business }: { business: number }) {
     resize();
     window.addEventListener("resize", resize);
     return () => window.removeEventListener("resize", resize);
-  }, [instructions]);
-  const [width, setWidth] = useState(1080);
-  const [height, setHeight] = useState(1350);
-  const [error, setError] = useState("");
-  const [created, setCreated] = useState<number>();
-  const [busy, setBusy] = useState(false);
-  const lock = useRef(false);
+  }, [instructions, busy, url]);
   useEffect(() => {
     if (!file) {
       setPreview("");
@@ -76,48 +91,86 @@ export default function Wizard({ business }: { business: number }) {
     setBusy(true);
     lock.current = true;
     setError("");
-    const payload = {
-      business_id: business,
-      user_instructions: instructions,
-      poster_format: format,
-      width,
-      height,
-      include_company_info: include,
-    };
+
     try {
-      let body: object = payload;
-      if (file) {
-        const form = new FormData();
-        form.append("payload", JSON.stringify(payload));
-        form.append("file", file);
-        body = form;
+      const company = businesses[selected];
+      const business = company
+        ? { ...company, logo: await encode(company.logo) }
+        : undefined;
+      const base = (
+        process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000"
+      ).replace(/\/$/, "");
+      const response = await fetch(base + "/api/generate", {
+        method: "POST",
+        cache: "no-store",
+        credentials: "omit",
+        signal: AbortSignal.timeout(360000),
+        headers: { "Content-Type": "application/json", "X-PosterAI": "1" },
+        body: JSON.stringify({
+          instructions,
+          format,
+          width,
+          height,
+          business,
+          reference: await encode(file),
+        }),
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => null);
+        setError(
+          data?.error?.message || "Generation failed. Please try again later.",
+        );
+        return;
       }
-      const result = await posters<Draft>(
-        file ? "/with-reference" : "",
-        "POST",
-        body,
-      );
-      setCreated(result.id);
-      await generatePoster(result, 0);
-      router.replace("/posters/" + result.id);
-    } catch (e) {
+      const png = await response.blob();
+      if (!png.size || png.type !== "image/png") {
+        setError("No PNG returned. Please try again later.");
+        return;
+      }
+      setPoster(png);
+    } catch {
       setError(
-        e instanceof ApiError
-          ? message(e.code)
-          : "Check your connection and try again.",
+        "Could not complete generation. Check your connection and try again later.",
       );
+    } finally {
       lock.current = false;
       setBusy(false);
     }
   }
-  if (busy) return <Creating />;
-  if (created)
+  if (busy)
     return (
-      <section className="poster-message">
-        <h1>We couldn’t confirm your poster’s status</h1>
-        <p role="alert">{error}</p>
-        <Link href={"/posters/" + created}>Check poster status</Link>
-      </section>
+      <div className="poster-message" role="status">
+        <Sparkles />
+        <h1>Creating your poster…</h1>
+        <p>Keep this tab open until the preview is ready.</p>
+      </div>
+    );
+  if (url)
+    return (
+      <div className="desk stack">
+        <h1>Your poster is ready</h1>
+        <img
+          style={{
+            maxHeight: "60dvh",
+            maxWidth: "100%",
+            margin: "auto",
+            objectFit: "contain",
+          }}
+          alt="Generated poster"
+          src={url}
+        />
+        <p>
+          Download before refreshing, closing the tab or starting another
+          poster.
+        </p>
+        <div className="tools" style={{ justifyContent: "center" }}>
+          <a download="poster.png" href={url}>
+            <Download size={18} />
+            Download PNG
+          </a>
+          <button onClick={() => setPoster(undefined)}>Back to brief</button>
+        </div>
+      </div>
     );
   return (
     <div className="creator">
@@ -175,12 +228,7 @@ export default function Wizard({ business }: { business: number }) {
                   const f = e.target.files?.[0];
                   e.target.value = "";
                   if (!f) return;
-                  if (
-                    !["image/jpeg", "image/png", "image/webp"].includes(
-                      f.type,
-                    ) ||
-                    f.size > 5242880
-                  ) {
+                  if (!checkImage(f)) {
                     setError("Select a PNG, JPEG or WebP up to 5 MB.");
                     return;
                   }
@@ -243,19 +291,30 @@ export default function Wizard({ business }: { business: number }) {
             </div>
           )}
           {error && <p role="alert">{error}</p>}
-          <label className="company-opt">
-            <input
-              type="checkbox"
-              checked={include}
-              onChange={(e) => setInclude(e.target.checked)}
-            />
-            <span>
-              Include company information
-              <small>
-                Include your company's saved details and logo in this poster.
-              </small>
-            </span>
-          </label>
+          <div className="row">
+            <label>
+              Business (optional)
+              <select
+                value={selected}
+                onChange={(e) => select(Number(e.target.value))}
+              >
+                <option value={-1}>No business</option>
+                {businesses.map((b, i) => (
+                  <option value={i} key={i}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Link href="/business">
+              {businesses.length ? "Manage businesses" : "Add a business"} →
+            </Link>
+          </div>
+          <small>
+            Only your brief, selected details and optional reference go to AI
+            providers. Logos are applied by PosterAI. Download your PNG before
+            refreshing or closing this tab. Nothing is saved by PosterAI.
+          </small>
         </fieldset>
       </div>
     </div>
