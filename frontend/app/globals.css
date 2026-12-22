@@ -4,7 +4,6 @@
   color-scheme: dark;
   --purple: #9046ff;
   --copy: #c1bec6;
-  --display: "Cantarell", "Trebuchet MS", system-ui, sans-serif;
   --canvas: #000000;
   --sheet: #19161d;
   --field: #110f14;
@@ -25,7 +24,7 @@
   --space-panel: clamp(16px, 2.4vw, 24px);
   --radius-panel: 12px;
   --radius-control: 8px;
-  --font-ui: "Lato", "Segoe UI", system-ui, sans-serif;
+  --font-ui: "Roboto Variable", sans-serif;
 }
 
 .product-name {
@@ -40,7 +39,7 @@
 body {
   background: var(--canvas);
   color: var(--ink);
-  font: 15px/1.55 var(--font-ui);
+  font: 16px/1.6 var(--font-ui);
 }
 
 .status-page {
@@ -132,13 +131,26 @@ h3,
 .workspace-nav,
 button,
 .workspace a.primary {
-  font-family: var(--display);
+  font-family: var(--font-ui);
 }
 html {
   scroll-padding-top: 100px;
 }
+/* Skip brief loading flashes while keeping status announcements accessible. */
+.workspace > .body > p[role="status"]:only-child {
+  animation: show-loading 180ms step-end;
+}
+@keyframes show-loading {
+  from {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  .workspace > .body,
+  /* Start on content arrival, even when the route first mounts a loading state. */
+  .workspace > .body:not(:has(> p[role="status"]:only-child)) {
+    animation: route-entry 230ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
   .auth .sheet,
   .status-shell {
     animation: route-entry 170ms ease-out;
@@ -149,4 +161,27 @@ html {
       transform: translateY(5px);
     }
   }
+}
+
+body :is(input, select, textarea, button) {
+  font-family: var(--font-ui);
+}
+body :is(.workspace, .auth) :is(h1, h2, h3, .wordmark, .product-name) {
+  letter-spacing: normal;
+}
+body :is(.workspace, .auth) :is(h2, h3) {
+  font-weight: 600;
+}
+body :is(.workspace, .auth) :is(label, button, nav a) {
+  font-weight: 500;
+}
+body :is(.workspace, .auth) p {
+  font-weight: 400;
+  line-height: 1.65;
+}
+body .workspace .metrics strong {
+  font-weight: 600;
+}
+body .workspace .workspace-nav a {
+  font-size: 15px;
 }

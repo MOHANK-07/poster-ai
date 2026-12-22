@@ -7,17 +7,11 @@ import { ApiError, request } from "../[step]/api";
 import { explain, Profile } from "../dashboard/api";
 import { Draft, profiles, posters } from "./api";
 import Wizard from "./wizard";
-import Review from "./review";
+import PosterImage from "./poster-image";
 import "../dashboard/dashboard.css";
 import "./posters.css";
 
-export default function Project({
-  initial,
-  id,
-}: {
-  initial: number;
-  id: number;
-}) {
+export default function Project({ id }: { id: number }) {
   const [user, setUser] = useState("");
   const [choices, setChoices] = useState<Profile[]>();
   const [item, setItem] = useState<Draft>();
@@ -46,24 +40,28 @@ export default function Project({
       active = false;
     };
   }, [id, router]);
+  const business =
+    choices?.length === 1 ? choices[0] : choices?.find((p) => p.is_default);
   return (
     <main className="workspace poster">
       <WorkspaceHeader
         active="create"
         user={user}
-        dashboard={item ? "/dashboard?business=" + item.business_id : "/dashboard"}
+        dashboard={
+          item ? "/dashboard?business=" + item.business_id : "/dashboard"
+        }
       />
       <div className="wrap body">
         {error ? (
           <p role="alert">{error}</p>
         ) : item ? (
-          <Review item={item} />
+          <PosterImage draft={item} />
         ) : choices ? (
-          choices.length ? (
-            <Wizard options={choices} initial={initial} />
+          business ? (
+            <Wizard business={business.id} />
           ) : (
             <section>
-              <h1>Add a business first</h1>
+              <h1>Set a default business first</h1>
               <Link href="/business">Manage businesses</Link>
             </section>
           )

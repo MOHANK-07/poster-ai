@@ -35,9 +35,8 @@ export const kinds = {
 export type Asset = Row & { kind: keyof typeof kinds; size: number };
 export type Detail = {
   business: Profile;
-  branches: Branch[];
+
   contacts: Contact[];
-  assets: Asset[];
 };
 export const imageUrl = (id: number, key: number) =>
   apiOrigin + "/api/businesses/" + id + "/assets/" + key;
@@ -76,13 +75,12 @@ export async function apiRequest<T>(
   return result as T;
 }
 export async function details(id: number): Promise<Detail> {
-  const [business, branches, contacts, assets] = await Promise.all([
+  const [business, contacts] = await Promise.all([
     api<Profile>("/" + id),
-    api<Branch[]>("/" + id + "/branches"),
+
     api<Contact[]>("/" + id + "/contacts"),
-    api<Asset[]>("/" + id + "/assets"),
   ]);
-  return { business, branches, contacts, assets };
+  return { business, contacts };
 }
 export function explain(e: unknown) {
   return e instanceof ApiError

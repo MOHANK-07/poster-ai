@@ -65,6 +65,51 @@ def snapshot(
 
 def prepare(db: Session, user: int, data: Create) -> Poster:
     business = owned(data.business_id, user, db)
+    if data.include_company_info is not None:
+        enabled = data.include_company_info
+        if data.branch_id or (
+            not business.is_default
+            and db.scalar(
+                select(Business.id)
+                .where(Business.user_id == user, Business.id != business.id)
+                .limit(1)
+            )
+        ):
+            raise Problem(
+                422,
+                "default_business",
+                "Check your default business and reload Workspace.",
+            )
+        selected = []
+        if enabled:
+            for kind in ("phone", "email"):
+                if kind == "email" and business.email:
+                    continue
+                key = db.scalar(
+                    select(Contact.id)
+                    .filter_by(business_id=business.id, branch_id=None, type=kind)
+                    .order_by(Contact.is_primary.desc(), Contact.id)
+                    .limit(1)
+                )
+                if key:
+                    selected.append(key)
+        data = data.model_copy(
+            update={
+                "include_business_name": enabled,
+                "include_description": enabled,
+                "include_address": enabled,
+                "include_business_email": enabled and bool(business.email),
+                "include_branch_email": False,
+                "include_website": False,
+                "selected_contact_ids": selected,
+                "include_logo": enabled
+                and bool(
+                    db.scalar(
+                        select(Asset.id).filter_by(business_id=business.id, kind="logo")
+                    )
+                ),
+            }
+        )
     branch = child(db, business, Branch, data.branch_id) if data.branch_id else None
     if (
         data.reference_asset_id
@@ -84,6 +129,8 @@ def prepare(db: Session, user: int, data: Create) -> Poster:
     )
     # Keep the generation snapshot separate from editable manual fields.
     context = {}
+    if data.include_company_info and business.category:
+        context["category"] = business.category
     if data.include_business_name:
         context["brand_name"] = business.name
     if branch and data.include_branch_name:
@@ -115,6 +162,7 @@ def prepare(db: Session, user: int, data: Create) -> Poster:
         content=content.model_dump() | {"_generation": context},
         **data.model_dump(
             exclude={
+                "include_company_info",
                 "include_business_name",
                 "include_description",
                 "include_address",
@@ -195,7 +243,8 @@ def recent(
 @router.get("/overview")
 def overview(db: DB, user: Owner, offset: Annotated[int, Query(ge=0)] = 0):
     ready = Render.status == "ready"
-    failed = (Workflow.status == "failed") | (Render.status == "failed")
+    outcome = func.coalesce(Render.status, Workflow.status)
+    failed = outcome == "failed"
     total, success, failures = db.execute(
         select(
             func.count(),
@@ -207,11 +256,15 @@ def overview(db: DB, user: Owner, offset: Annotated[int, Query(ge=0)] = 0):
         .outerjoin(Render, Render.poster_id == Poster.id)
         .where(Poster.user_id == user)
     ).one()
-    gallery = db.scalars(
-        select(Poster)
-        .join(Render, Render.poster_id == Poster.id)
-        .where(Poster.user_id == user, ready)
-        .order_by(Render.started_at.desc(), Poster.id.desc())
+    gallery = db.execute(
+        select(Poster, outcome)
+        .join(Workflow, Workflow.poster_id == Poster.id)
+        .outerjoin(Render, Render.poster_id == Poster.id)
+        .where(Poster.user_id == user)
+        .order_by(
+            func.coalesce(Render.started_at, Workflow.updated_at).desc(),
+            Poster.id.desc(),
+        )
         .offset(offset)
         .limit(12)
     )
@@ -222,7 +275,11 @@ def overview(db: DB, user: Owner, offset: Annotated[int, Query(ge=0)] = 0):
         "businesses": db.scalar(
             select(func.count()).select_from(Business).filter_by(user_id=user)
         ),
-        "gallery": [Summary.model_validate(item) for item in gallery],
+        "gallery": [
+            Summary.model_validate(item).model_dump()
+            | {"outcome": status, "description": item.user_instructions[:100]}
+            for item, status in gallery
+        ],
     }
 
 

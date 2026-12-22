@@ -59,6 +59,7 @@ class Create(Input):
     width: Pixels
     height: Pixels
     selected_contact_ids: list[Id] = Field(default_factory=list, max_length=64)
+    include_company_info: bool | None = None
     include_logo: bool = False
     include_business_name: bool = True
     include_description: bool = False

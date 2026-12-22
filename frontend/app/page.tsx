@@ -8,8 +8,15 @@ async function health() {
   let url: URL;
   try {
     const base = new URL(process.env.API_BASE_URL?.trim() ?? "");
-    if (!["http:", "https:"].includes(base.protocol) || base.username || base.password ||
-        base.pathname !== "/" || base.search || base.hash) return "configuration";
+    if (
+      !["http:", "https:"].includes(base.protocol) ||
+      base.username ||
+      base.password ||
+      base.pathname !== "/" ||
+      base.search ||
+      base.hash
+    )
+      return "configuration";
     url = new URL("/api/health", base);
   } catch {
     return "configuration";
@@ -33,34 +40,53 @@ async function health() {
 export default async function Home() {
   const state = await health();
   const services = [
-    { name: "FastAPI", icon: Server, status: state === "configuration" ? "Not configured" : state === "unknown" ? "Unreachable" : "Online" },
-    { name: "PostgreSQL", icon: Database, status: {
-      healthy: "Connected", degraded: "Unavailable", unknown: "Unknown", configuration: "Unknown",
-    }[state] },
+    {
+      name: "PosterAI",
+      icon: Server,
+      status:
+        state === "configuration"
+          ? "Not configured"
+          : state === "unknown"
+            ? "Unreachable"
+            : "Online",
+    },
+    {
+      name: "Your workspace",
+      icon: Database,
+      status: {
+        healthy: "Connected",
+        degraded: "Unavailable",
+        unknown: "Unknown",
+        configuration: "Unknown",
+      }[state],
+    },
   ];
 
   return (
     <main className="status-page">
       <section className="status-shell">
         <header>
-          <div className="status-brand"><Identity/></div>
+          <div className="status-brand">
+            <Identity />
+          </div>
           <h1>System status</h1>
-          <p>Check the API and database connection.</p>
+          <p>Check that your workspace is available.</p>
         </header>
         <div className="status-panel">
           {services.map(({ name, icon: Icon, status }) => (
             <div key={name} className="status-row">
               <Icon size={19} aria-hidden /> {name}
               <span>
-                <span className={`size-2 rounded-full ${["Online", "Connected"].includes(status) ? "bg-emerald-500" : "bg-amber-500"}`} />
+                <span
+                  className={`size-2 rounded-full ${["Online", "Connected"].includes(status) ? "bg-emerald-500" : "bg-amber-500"}`}
+                />
                 {status}
               </span>
             </div>
           ))}
           {state === "configuration" && (
             <p role="alert" className="pt-4 text-sm">
-              Set API_BASE_URL to a valid HTTP or HTTPS origin in frontend/.env.local
-              or the server environment, then restart Next.js.
+              PosterAI needs attention. Please contact your administrator.
             </p>
           )}
           <form action="/">

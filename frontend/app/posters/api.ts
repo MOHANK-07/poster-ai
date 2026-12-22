@@ -8,16 +8,6 @@ export const formats = {
   custom: ["Custom", 1080, 1350, "Your size"],
 } as const;
 export type Format = keyof typeof formats;
-export const labels = {
-  brand_name: "Brand name",
-  headline: "Headline",
-  subheadline: "Subheadline",
-  offer: "Offer",
-  supporting_description: "Supporting description",
-  call_to_action: "Call to action",
-  contact_details: "Contact details",
-  footer: "Footer",
-};
 export type Summary = Row & {
   created_at: string;
   title: string | null;
@@ -31,12 +21,10 @@ export type Summary = Row & {
   status: "draft";
 };
 export type Draft = Summary & {
-  content: Record<keyof typeof labels, string>;
   user_instructions: string;
   voice_transcription: string;
   include_logo: boolean;
   reference_asset_id: number | null;
-  selected_contacts: { label: string; value: string }[];
 };
 export const posters = <T>(
   path = "",

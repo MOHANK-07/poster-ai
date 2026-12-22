@@ -340,3 +340,71 @@ def test_overview_and_opt_in(flow):
     )
     signin(c)
     assert not c.get("/api/posters/overview").json()["gallery"]
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_company_snapshot(flow, enabled):
+    from tests.test_business import upload
+
+    c = flow
+    b = c.get(c.path).json()
+    assert c.patch(
+        c.path,
+        headers={"If-Match": b["updated_at"]},
+        json={
+            "category": "Print shop",
+            "description": "Local",
+            "address": "Studio Road",
+        },
+    ).is_success
+    assert upload(c, c.path).is_success
+    add(c, c.path + "/contacts", type="phone", value="+12025550114")
+    c.payload.update(
+        include_company_info=enabled,
+        include_logo=not enabled,
+        include_business_email=not enabled,
+    )
+    project(c)
+    assert c.action().is_success
+    brief = c.calls[0][1]["brief"]
+    assert brief["reserve_logo_space"] is enabled
+    assert len(brief["contacts"]) == (2 if enabled else 0)
+    for k in ("category", "brand_name", "address", "description"):
+        assert (k in brief) is enabled
+
+
+def test_workspace_rejects_nondefault(flow):
+    other = add(flow, "/api/businesses", name="Other")
+    assert (
+        flow.post(
+            "/api/posters",
+            json=flow.payload | {"business_id": other, "include_company_info": True},
+        ).status_code
+        == 422
+    )
+
+
+def test_overview_latest(flow):
+    c = project(flow)
+    c.fail = "prompt"
+    c.action()
+
+    def overview():
+        return c.get("/api/posters/overview").json()
+
+    assert overview()["gallery"][0]["outcome"] == "failed"
+    assert overview()["failed"] == 1
+    c.fail = None
+    c.action(revision=1)
+    assert overview()["total"] == overview()["success"] == 1
+    assert overview()["failed"] == 0
+    c.db.execute(
+        text(
+            "UPDATE poster_renders SET status='generating',storage_key=NULL WHERE poster_id=:id"
+        ),
+        {"id": int(c.path.split("/")[-1])},
+    )
+    assert overview()["gallery"][0]["outcome"] == "generating"
+    assert (
+        overview()["total"] == 1 and overview()["success"] == overview()["failed"] == 0
+    )

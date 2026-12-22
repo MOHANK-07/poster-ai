@@ -20,30 +20,76 @@ export default function About() {
             Meet <span>PosterAI</span>
           </h1>
           <p>
-            PosterAI is an AI-powered poster creation platform designed to
-            transform simple ideas into professional visual content. Users can
-            describe their creative requirements in natural language, provide
-            visual references and select the formats they need. The platform
-            brings these inputs together to create promotional and advertising
-            posters through an intelligent, automated workflow.
+            <strong>Ideas deserve better than a blank canvas.</strong>
           </p>
           <p>
-            At the heart of PosterAI is PosterPilot, an AI creative agent that
-            interprets user instructions, studies reference-image aesthetics
-            when provided, and develops detailed visual prompts for image
-            generation. By combining language understanding, visual analysis and
-            image-generation technology, PosterAI aims to make professional
-            poster creation more accessible, efficient and intuitive.
+            PosterAI is an AI-powered creative platform that turns ideas into
+            compelling promotional designs. It brings together natural-language
+            understanding, visual intelligence, and generative AI to simplify
+            the process of creating professional posters.
+          </p>
+          <p>
+            At its core is <strong>PosterPilot</strong>, an AI creative agent
+            designed to understand what users want to communicate and translate
+            those ideas into visual concepts. Users can describe their
+            requirements in natural language or voice, upload reference images
+            to guide the visual direction, choose from multiple poster formats,
+            and generate artwork tailored to their needs.
+          </p>
+          <p>
+            Behind the experience, PosterAI combines multiple AI capabilities
+            into an intelligent generation workflow. It analyses reference-image
+            aesthetics when provided, transforms creative instructions into
+            detailed image-generation prompts, and guides the image-generation
+            process to produce the final artwork. Business information and
+            branding can also be incorporated into the creation process, helping
+            users create promotional content that reflects their business
+            identity.
+          </p>
+          <p>
+            From product advertisements and business promotions to special
+            offers and social-media creatives, PosterAI aims to make
+            high-quality visual content creation faster, more accessible, and
+            less dependent on professional design skills.
+          </p>
+          <p>
+            <strong>
+              PosterAI is more than an image generator. It is an AI-driven
+              creative workflow that turns human ideas into visual
+              communication.
+            </strong>
           </p>
         </div>
         <div>
-          <h2>About the Creator</h2>
+          <h2>Meet the Creator</h2>
           <p>
-            PosterAI is created by Mohan, a Computer Science graduate interested
-            in Artificial Intelligence, Machine Learning and Generative AI. His
-            work focuses on building practical AI applications, exploring
-            agentic workflows and turning emerging AI technologies into useful
-            products.
+            <strong>
+              Building intelligent solutions through AI and engineering.
+            </strong>
+          </p>
+          <p>
+            I'm Mohan Kannan, a Computer Science graduate focused on Artificial
+            Intelligence, Machine Learning, and Generative AI. I enjoy building
+            practical AI applications and turning complex technologies into
+            useful real-world solutions.
+          </p>
+          <p>
+            My expertise spans Python, Machine Learning, Deep Learning, FastAPI,
+            and Generative AI technologies, including LLMs, RAG, LangChain,
+            LangGraph, LoRA fine-tuning, and agentic AI workflows.
+          </p>
+          <p>
+            Feel free to explore my work and technical projects on{" "}
+            <strong>GitHub</strong> or connect with me on{" "}
+            <strong>LinkedIn</strong>. I'm always open to meaningful
+            collaborations, innovative ideas, and opportunities to build
+            impactful AI solutions.
+          </p>
+          <p>
+            <strong>
+              For collaboration or professional enquiries, feel free to get in
+              touch.
+            </strong>
           </p>
         </div>
         <div>
@@ -66,8 +112,8 @@ export default function About() {
               <ArrowUpRight size={16} />
             </a>
             <a href={"mailto:" + email}>
-              <Mail size={16} />
               Email
+              <Mail size={16} />
             </a>
           </div>
         </div>

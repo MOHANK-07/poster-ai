@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@fontsource-variable/roboto": "^5.3.1",
     "@hookform/resolvers": "7.0.22",
     "@tailwindcss/postcss": "4.3.5",
     "@types/node": "24.19.5",

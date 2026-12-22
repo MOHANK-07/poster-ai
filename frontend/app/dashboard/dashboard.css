@@ -47,7 +47,7 @@
   gap: 7px;
 }
 .workspace a {
-  font-weight: 600;
+  font-weight: 500;
   color: var(--violet);
 }
 .workspace a:hover {
@@ -56,7 +56,7 @@
 .workspace button {
   justify-content: center;
   cursor: pointer;
-  font-weight: 600;
+  font-weight: 500;
   font-size: 14px;
   color: var(--violet);
   border: 1px solid var(--border);
@@ -104,13 +104,14 @@
   margin: var(--space-section) 0 14px;
   gap: 20px;
 }
-.workspace h1,
 .workspace h2,
 .workspace h3 {
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.25;
 }
 .workspace h1 {
+  font-weight: 650;
+  line-height: 1.2;
   font-size: clamp(27px, 3.2vw, 32px);
   letter-spacing: -0.045em;
 }
@@ -402,12 +403,13 @@ body:has(.workspace dialog[open]) {
 .workspace-header-inner {
   min-height: 60px;
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 18px;
   padding-block: 8px;
 }
 .workspace .wordmark {
+  justify-self: start;
   font-size: 18px;
   letter-spacing: -0.04em;
   font-weight: 750;
@@ -478,7 +480,7 @@ body:has(.workspace dialog[open]) {
   align-items: center;
   list-style: none;
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 500;
 }
 .workspace .account-menu summary::-webkit-details-marker {
   display: none;
@@ -607,65 +609,149 @@ body:has(.workspace dialog[open]) {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
 }
+
 .metrics {
-  margin: 30px 0 8px;
-  border-block: 1px solid var(--line);
-  padding-block: 20px;
+  margin: 26px 0;
 }
-.metrics span {
+.metrics > div,
+.workspace .gallery article {
+  background: #151418;
+  border: 0;
+  border-radius: 16px;
+}
+.metrics > div {
+  padding: 16px 20px;
+}
+.metrics span,
+.gallery .details span {
   display: flex;
   align-items: center;
   gap: 8px;
   font-size: 14px;
-  color: var(--muted);
+  color: var(--copy);
+}
+.metrics span:before,
+.gallery .details span:before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--dot, var(--accent));
 }
 .metrics strong {
-  font-size: 30px;
+  display: block;
+  margin-top: 6px;
+  font-size: 32px;
+  line-height: 1.15;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-.metrics div:nth-child(2) svg {
-  color: #85dbba;
+.metrics div:nth-child(2),
+.gallery [data-status="Ready"] {
+  --dot: #85dbba;
 }
-.metrics div:nth-child(3) svg {
-  color: var(--danger);
+.metrics div:nth-child(3),
+.gallery [data-status="Failed"] {
+  --dot: var(--danger);
 }
-.gallery article {
+.metrics div:nth-child(4) {
+  --dot: #b4afc4;
+}
+.workspace .gallery article {
   padding: 12px;
-  gap: 6px;
+  gap: 9px;
   min-width: 0;
+  transition: background 0.2s;
+}
+.gallery article:is(:hover, :focus-within) {
+  background: #1c1a21;
 }
 .gallery article > a {
-  display: block;
-  background: var(--field);
-  border-radius: 7px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  background: #0d0c10;
+  color: #777280;
+  border-radius: 10px;
   overflow: hidden;
-  margin-bottom: 6px;
 }
 .gallery img {
-  aspect-ratio: 1;
+  position: absolute;
+  inset: 0;
   width: 100%;
+  height: 100%;
+  min-height: 0;
   object-fit: contain;
 }
-.gallery .row {
-  margin-top: auto;
-  padding-top: 8px;
+.gallery .row.details {
+  color: var(--muted);
   font-size: 13px;
+  gap: 4px;
+  margin-top: 4px;
 }
-#recent-projects select {
-  max-width: 270px;
+.gallery .details span {
+  font-size: 12px;
+  color: var(--dot, var(--accent));
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  border-radius: 20px;
+  padding: 3px 9px;
+  gap: 5px;
 }
-@media (max-width: 800px) {
-  .metrics,
+.gallery .details span:before {
+  width: 5px;
+  height: 5px;
+}
+.gallery strong {
+  font-weight: 500;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.gallery .gallery-actions {
+  margin-top: auto;
+  font-size: 14px;
+  flex-wrap: wrap;
+}
+.gallery-actions a {
+  padding: 9px 4px;
+}
+.gallery-actions button {
+  font-size: inherit;
+  padding: 6px 10px;
+}
+@media (max-width: 1050px) {
   .gallery {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@media (max-width: 480px) {
+@media (max-width: 800px) {
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
+@media (max-width: 600px) {
+  .workspace .welcome {
+    flex-direction: column;
+    align-items: start;
+    gap: 16px;
+  }
   .gallery {
     grid-template-columns: 1fr;
   }
+  .metrics > div {
+    padding: 14px 12px;
+  }
   .metrics span {
-    font-size: 12px;
+    font-size: 13px;
+    gap: 6px;
+  }
+  .metrics strong {
+    font-size: 27px;
   }
 }
 .secret-field {
@@ -762,4 +848,68 @@ body:has(.workspace dialog[open]) {
 }
 .workspace .narrow h2 + p {
   margin-top: 8px;
+}
+.company-form {
+  max-width: 850px;
+  margin: 16px auto;
+}
+.workspace .company-form fieldset {
+  margin: 0;
+  gap: 18px;
+  padding-block: 20px;
+  border-bottom: 1px solid var(--line);
+}
+.company-form label,
+.company-form input,
+.company-form select {
+  min-width: 0;
+}
+.workspace .company-form .tools {
+  gap: 16px;
+}
+.company-form h2 {
+  margin-right: auto;
+}
+.file-action {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent);
+  border: 1px solid var(--line);
+  padding: 10px 14px;
+  border-radius: 10px;
+  overflow: hidden;
+  cursor: pointer;
+}
+.workspace .file-action input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.file-action:focus-within {
+  outline: 2px solid var(--accent);
+}
+@media (max-width: 640px) {
+  .workspace .company-form fieldset {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.account-avatar {
+  overflow: hidden;
+}
+.account-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.workspace .photo-tools {
+  gap: 12px;
+}
+.photo-tools .account-avatar {
+  width: 72px;
+  height: 72px;
+  font-size: 22px;
 }

@@ -94,11 +94,17 @@ async function test() {
     await page.fill("#identifier", username);
     await page.fill("#password", password);
     await button("Sign in");
-    await visible("Recent projects");
+    await visible("Successful");
+    await visible("Welcome back");
+    await visible("Recent Posters");
+    assert.doesNotMatch(
+      await page.locator("body").innerText(),
+      /Latest generation per saved project/,
+    );
     await page.getByRole("link", { name: "Business", exact: true }).click();
     await button("Add business");
-    await page.getByLabel("Business name *").fill("Studio");
-    await page.getByLabel("Category").fill("Technology");
+    await page.getByLabel("Company name").fill("Studio");
+    await page.getByLabel("Business category").selectOption("Technology");
     const sample = {
       name: "sample.png",
       mimeType: "image/png",
@@ -108,16 +114,88 @@ async function test() {
       ),
     };
     await page.locator("input[type=file]").setInputFiles(sample);
-    await button("Save business");
-    await page.getByRole("heading", { name: "Brand assets" }).waitFor();
-    await page.getByRole("heading", { name: "Logo", exact: true }).waitFor();
-    await button("Edit business");
-    await page.getByLabel("Description").fill("Creative design");
-    await button("Save business");
-    await visible("Creative design");
+    await button("Save Changes");
+    await visible("Company information");
+    const logo = page.getByAltText("Company logo", { exact: true });
+    const previous = await logo.getAttribute("src");
+    const fields = {
+      "Company name": "Market Studio",
+      "Company description": "Creative design",
+      "Contact email": "office@example.com",
+      "Business address": "Studio Lane",
+      "Contact phone number": "+12025550114",
+    };
+    for (const [field, value] of Object.entries(fields))
+      await page.getByLabel(field).fill(value);
+    await page.getByLabel("Business category").selectOption("Retail");
+    await page.locator("input[type=file]").setInputFiles(sample);
+    await button("Save Changes");
+    await page.waitForFunction((old) => {
+      const img = document.querySelector(".company-form img");
+      return img && img.src.startsWith("http") && img.src !== old;
+    }, previous);
+    await page.reload();
+    await visible("Company information");
+    for (const [field, value] of Object.entries(fields))
+      assert.equal(await page.getByLabel(field).inputValue(), value);
+    assert.equal(
+      await page.getByLabel("Business category").inputValue(),
+      "Retail",
+    );
+    assert.equal(await logo.count(), 1);
+    for (const text of ["Branches", "Contacts", "Brand assets"])
+      assert.equal(await page.getByText(text, { exact: true }).count(), 0);
+    await layouts("business");
     await page.getByRole("link", { name: "Workspace", exact: true }).click();
-    await visible("Include business information");
+    await page
+      .getByRole("checkbox", { name: /Include company information/ })
+      .waitFor();
+    assert.equal(await page.getByRole("checkbox").count(), 1);
+    assert.equal(await page.getByRole("checkbox").isChecked(), false);
+    assert.equal(
+      await page
+        .locator(".desk select,.desk input[type=text],.desk details")
+        .count(),
+      0,
+    );
+    assert.equal(
+      await page
+        .getByText(/Create draft|Cloudflare receives|Project title/)
+        .count(),
+      0,
+    );
+    assert.equal(await page.locator(".workspace-nav svg").count(), 0);
+    assert(
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        return (
+          [...document.fonts].some(
+            (f) => f.family.includes("Roboto") && f.status === "loaded",
+          ) &&
+          [300, 700].every((w) =>
+            document.fonts.check(w + ' 16px "Roboto Variable"'),
+          ) &&
+          getComputedStyle(document.body).fontFamily.includes("Roboto")
+        );
+      }),
+    );
     const idea = page.getByLabel("Poster idea");
+    await page.evaluate(() => {
+      window.SpeechRecognition = class {
+        start() {
+          setTimeout(() => {
+            this.onresult({ results: [[{ transcript: "Opening day" }]] });
+            this.onend();
+          }, 10);
+        }
+      };
+    });
+    await button("Voice input");
+    await page.waitForFunction(
+      () =>
+        document.querySelector(".desk textarea").value.trim() === "Opening day",
+    );
+    await idea.fill("");
     const ratio = page.getByRole("button", { name: /^Ratio / });
     const strip = page.locator(".ratio-strip");
     for (const width of [1440, 1280, 768, 390, 360]) {
@@ -221,7 +299,7 @@ async function test() {
       if (value === "Custom") await page.getByLabel("Width (px)").fill("1260");
     }
     assert.equal(await idea.inputValue(), "Announce opening");
-    await page.getByLabel("Business profile").selectOption({ label: "Studio" });
+
     await page
       .getByLabel("Reference image", { exact: true })
       .setInputFiles(sample);
@@ -230,39 +308,68 @@ async function test() {
     await page
       .getByLabel("Reference image", { exact: true })
       .setInputFiles(sample);
-    await visible("Include business information");
-    await page.getByText("Include business information").click();
-    await page.getByLabel(/Company name/).uncheck();
-    await page.getByLabel(/Business description/).check();
-    await page.getByLabel(/Company logo/).check();
+    await page.getByRole("checkbox").check();
     const submission = page.waitForRequest((r) =>
       r.url().endsWith("/posters/with-reference"),
     );
-    await button("Create draft");
-    const body = (await submission).postDataBuffer().toString();
+    await button("Generate");
+    const sent = await submission;
+    const draft = await (await sent.response()).json();
+    assert(draft.reference_asset_id);
+    const body = sent.postDataBuffer().toString();
     for (const key of [
       '"poster_format":"instagram_square"',
       '"width":1080',
       '"height":1080',
-      '"include_logo":true',
-      '"include_business_name":false',
-      '"include_description":true',
+      '"include_company_info":true',
     ])
       assert(body.includes(key));
-    const headline = page.getByLabel("Headline", { exact: true });
-    await headline.fill("My manual draft");
-    await button("Save draft");
-    await visible("Draft saved.");
-    await button("Generate");
+    assert(!body.includes("include_logo"));
+    async function noEditor() {
+      assert.equal(
+        await page
+          .locator(".poster textarea,.poster input, nextjs-portal")
+          .count(),
+        0,
+      );
+      assert.doesNotMatch(
+        await page.locator("body").innerText(),
+        /Manual poster content|Project summary|Delete draft|Save draft|Selected contacts|Voice transcript|Cloudflare|reopen|leave this page|Prompt engineering|Project title|Business logo excluded/i,
+      );
+    }
     await page
       .getByRole("alert")
-      .filter({ hasText: "rate limiting artwork" })
+      .filter({ hasText: "PosterAI is busy" })
       .waitFor();
-    assert.equal(await headline.inputValue(), "My manual draft");
+    await noEditor();
+    await layouts("failed");
+    await page
+      .context()
+      .grantPermissions(["clipboard-read", "clipboard-write"]);
+    await button("Copy idea");
+    await visible("Idea copied");
+    assert.equal(
+      await page.evaluate(() => navigator.clipboard.readText()),
+      "Announce opening",
+    );
+    let release;
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
+    await page.route(
+      "**/image-status",
+      async (route) => {
+        await gate;
+        await route.continue();
+      },
+      { times: 1 },
+    );
     await button("Retry generation");
-    await visible("PosterPilot");
-    await capture("generation", 1280);
-    await capture("generation-mobile", 375);
+    await visible("Creating your poster");
+    await noEditor();
+    for (const width of [1440, 1280, 768, 390, 360])
+      await capture("generation-" + width, width);
+    release();
     await page.setViewportSize({ width: 360, height: 800 });
     const preview = page.getByAltText("Generated poster preview");
     await preview.waitFor({ timeout: 20000 });
@@ -300,6 +407,15 @@ async function test() {
         );
         if (width < 960) {
           await button("Navigation");
+        }
+        if (name === "about") {
+          const rows = await page
+            .locator(".about .tools a")
+            .evaluateAll((links) => links.map((a) => a.offsetTop));
+          assert.equal(
+            new Set(rows).size,
+            width === 360 ? 3 : width === 390 ? 2 : 1,
+          );
         }
         if (name === "result") {
           assert(
@@ -353,14 +469,12 @@ async function test() {
     );
     assert(png.equals(await response.body()));
     assert.equal(page.url(), resultUrl);
-    assert.equal(await headline.count(), 0);
-    for (const name of [
-      "Manual poster content",
-      "Project summary",
-      "Save draft",
-      "Delete draft",
-    ])
-      assert.equal(await page.getByText(name, { exact: true }).count(), 0);
+    await noEditor();
+    const saved = await (
+      await page.request.get("http://localhost:8015/api/posters/" + draft.id)
+    ).json();
+    assert.equal(saved.reference_asset_id, draft.reference_asset_id);
+    assert.equal(saved.user_instructions, "Announce opening");
     const popup = page.waitForEvent("popup");
     await page.getByText("View Full Size").click();
     const full = await popup;
@@ -382,6 +496,7 @@ async function test() {
     );
     await button("Generate");
     const payload = (await create).postDataJSON();
+    assert.equal(payload.include_company_info, false);
     assert.deepEqual(
       [payload.poster_format, payload.width, payload.height],
       ["instagram_portrait", 1080, 1350],
@@ -389,14 +504,71 @@ async function test() {
     await preview.waitFor();
     await page.goto("http://localhost:3015/dashboard");
     await visible("Successful");
-    await button("View all");
-    await visible("Poster history");
+    await visible("Welcome back");
+    await visible("Recent Posters");
+    assert.doesNotMatch(
+      await page.locator("body").innerText(),
+      /Latest generation per saved project/,
+    );
+    await page
+      .locator(".gallery img")
+      .evaluateAll((imgs) => Promise.all(imgs.map((img) => img.decode())));
+    const galleryDownload = page.waitForEvent("download");
+    await page.locator(".gallery button").first().click();
+    assert.match(
+      (await galleryDownload).suggestedFilename(),
+      /poster-\d+\.png/,
+    );
+    assert.deepEqual(await page.locator(".metrics strong").allTextContents(), [
+      "2",
+      "2",
+      "0",
+      "1",
+    ]);
     assert.equal(await page.locator(".gallery img").count(), 2);
-    await capture("gallery-mobile", 360);
-    await capture("dashboard", 1366);
+    assert.equal(await page.locator("#recent-projects,#businesses").count(), 0);
+    await layouts("dashboard");
+    // Exercise status variants that the current database cannot persist separately.
+    await page.route(
+      "**/api/posters/overview?*",
+      async (route) => {
+        const response = await route.fetch();
+        const data = await response.json();
+        data.gallery[0].outcome = "queued";
+        data.gallery[1].outcome = "running";
+        await route.fulfill({ response, json: { ...data, success: 0 } });
+      },
+      { times: 1 },
+    );
+    await page.reload();
+    await visible("Queued");
+    await visible("Generating");
+    assert.equal(await page.locator(".gallery img,.gallery button").count(), 0);
+    await page.route(
+      "**/api/businesses?*",
+      async (route) => {
+        const response = await route.fetch();
+        const [first] = await response.json();
+        await route.fulfill({
+          response,
+          json: [
+            { ...first, is_default: false },
+            { ...first, id: first.id + 1, is_default: false },
+          ],
+        });
+      },
+      { times: 1 },
+    );
+    await page.getByRole("link", { name: "Workspace", exact: true }).click();
+    await visible("Set a default business first");
+    assert.equal(
+      await page.getByRole("button", { name: "Generate" }).count(),
+      0,
+    );
+
     await page.getByRole("link", { name: "About", exact: true }).click();
     await page.getByRole("heading", { name: "Meet PosterAI" }).waitFor();
-    await visible("About the Creator");
+    await visible("Meet the Creator");
     for (const [name, url] of Object.entries({
       LinkedIn: "https://www.linkedin.com/in/mohan-k-b41145414/",
       GitHub: "https://github.com/MOHANK-07",
@@ -408,10 +580,79 @@ async function test() {
         assert.equal(await link.getAttribute("target"), "_blank");
     }
     await layouts("about");
+
+    const routes = [
+      ["Workspace", "/posters/new", "What poster should we create?"],
+      ["Dashboard", "/dashboard", "Welcome back"],
+      ["Business", "/business", "Business management"],
+      ["Settings", "/account", "Settings"],
+      ["About", "/about", "Meet PosterAI"],
+    ];
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 850 });
+      const anchor = page.locator(
+        width < 960 ? ".menu-toggle" : ".workspace-nav",
+      );
+      const initial = await anchor.boundingBox();
+      for (const reducedMotion of ["no-preference", "reduce"]) {
+        await page.emulateMedia({ reducedMotion });
+        for (const [name, path, heading] of routes) {
+          if (width < 960) await button("Navigation");
+          await page
+            .locator(".workspace-nav")
+            .getByRole("link", { name, exact: true })
+            .click();
+          await page.waitForURL("**" + path);
+          await page
+            .getByRole("heading", { name: heading, exact: true })
+            .waitFor();
+          const motion = await page
+            .locator(".workspace > .body")
+            .evaluate((el) => {
+              const style = getComputedStyle(el);
+              return [
+                style.animationName,
+                style.animationDuration,
+                getComputedStyle(document.querySelector(".workspace-header"))
+                  .animationName,
+              ];
+            });
+          assert.deepEqual(
+            motion,
+            reducedMotion === "reduce"
+              ? ["none", "0s", "none"]
+              : ["route-entry", "0.23s", "none"],
+          );
+          await page.locator(".workspace-account summary").waitFor();
+          assert.deepEqual(await anchor.boundingBox(), initial);
+        }
+        await page.goBack();
+        await page.waitForURL("**/account");
+        await visible("Profile");
+        await page.goForward();
+        await page.waitForURL("**/about");
+        await visible("Meet the Creator");
+      }
+    }
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.setViewportSize({ width: 1280, height: 920 });
     await page.getByRole("link", { name: "Settings", exact: true }).click();
     await visible(username + "@example.com");
     assert.equal(await page.locator("dd").first().innerText(), username);
+    const photoInput = page.locator(".photo-tools input");
+    await page.setViewportSize({ width: 360, height: 850 });
+    for (const action of ["Upload photo", "Replace photo"]) {
+      await visible(action);
+      await photoInput.setInputFiles(sample);
+      await page.getByAltText("Photo preview").waitFor();
+      await button("Confirm upload");
+      await visible("Replace photo");
+      await page.locator(".workspace-account img").waitFor();
+    }
     await layouts("settings");
+    await button("Remove photo");
+    await visible("Upload photo");
+    await page.locator(".workspace-account img").waitFor({ state: "detached" });
     await page.getByText("Change Password", { exact: true }).click();
     await page.waitForURL("**/account/change-password");
     await visible("Save Changes");

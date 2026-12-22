@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { request } from "../[step]/api";
 import { explain } from "../dashboard/api";
 import Link from "next/link";
+import Avatar from "./avatar";
 import WorkspaceHeader from "./workspace-header";
 
 function PasswordField({ label, name }: { label: string; name: string }) {
@@ -58,7 +59,8 @@ export default function Settings({
           <>
             <h1>Settings</h1>
             <section className="stack">
-              <h2>Account information</h2>
+              <h2>Profile</h2>
+              <Avatar user={user.username} editable />
               <dl className="profile-details">
                 <div>
                   <dt>Username</dt>

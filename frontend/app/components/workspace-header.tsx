@@ -1,18 +1,10 @@
 "use client";
 import Link from "next/link";
-import {
-  Building2,
-  LayoutGrid,
-  Settings,
-  UserRound,
-  Info,
-  Menu,
-  X,
-  LogOut,
-} from "lucide-react";
+import { Menu, X, LogOut } from "lucide-react";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { request } from "../[step]/api";
+import Avatar from "./avatar";
 import Identity from "./identity";
 import "../dashboard/dashboard.css";
 
@@ -55,11 +47,11 @@ export default function WorkspaceHeader({
 }) {
   const [open, setOpen] = useState(false);
   const items = [
-    { label: "Workspace", href: "/posters/new", id: "create", icon: null },
-    { label: "Dashboard", href: dashboard, id: "dashboard", icon: LayoutGrid },
-    { label: "Business", href: "/business", id: "business", icon: Building2 },
-    { label: "Settings", href: "/account", id: "settings", icon: Settings },
-    { label: "About", href: "/about", id: "about", icon: Info },
+    { label: "Workspace", href: "/posters/new", id: "create" },
+    { label: "Dashboard", href: dashboard, id: "dashboard" },
+    { label: "Business", href: "/business", id: "business" },
+    { label: "Settings", href: "/account", id: "settings" },
+    { label: "About", href: "/about", id: "about" },
   ];
   return (
     <header
@@ -81,14 +73,13 @@ export default function WorkspaceHeader({
           {open ? <X /> : <Menu />}
         </button>
         <nav className="workspace-nav" data-open={open} aria-label="Workspace">
-          {items.map(({ label, href, id, icon: Icon }) => (
+          {items.map(({ label, href, id }) => (
             <Link
               key={id}
               href={href}
               aria-current={active === id ? "page" : undefined}
               onClick={() => setOpen(false)}
             >
-              {Icon && <Icon size={16} />}
               {label}
             </Link>
           ))}
@@ -97,9 +88,7 @@ export default function WorkspaceHeader({
           {user && (
             <details className="account-menu">
               <summary aria-label="User profile">
-                <span className="account-avatar">
-                  <UserRound size={16} />
-                </span>
+                <Avatar user={user} />
                 <span className="account-name">{user}</span>
               </summary>
               <div>

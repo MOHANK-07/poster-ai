@@ -1,10 +1,11 @@
 from datetime import timedelta
 
 from argon2.exceptions import VerifyMismatchError
-from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response, UploadFile
 from sqlalchemy import delete, or_, select
 from sqlalchemy.exc import IntegrityError
 
+from app.business.storage import sanitized, storage
 from app.core.errors import Problem
 
 from . import mail
@@ -197,3 +198,39 @@ def change_password(
     grant(db, response, user, settings, "session")
     clear(response, request, "reset")
     return Message(message="Password updated. Other sessions have been signed out.")
+
+
+@router.get("/photo")
+def photo(request: Request, db: DB) -> Response:
+    user, _ = authorize(db, request, "session")
+    headers = {
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+    }
+    if not user.photo_key:
+        return Response(status_code=204, headers=headers)
+    return Response(
+        storage(request).read(user.photo_key), media_type="image/png", headers=headers
+    )
+
+
+@router.post("/photo", status_code=204)
+def upload_photo(request: Request, db: DB, file: UploadFile) -> None:
+    user, _ = authorize(db, request, "session")
+    raw = sanitized(
+        file, min(5 * 1024 * 1024, request.app.state.settings.asset_max_bytes)
+    )
+    with storage(request).change(
+        [user.photo_key] if user.photo_key else [], raw
+    ) as key:
+        user.photo_key = key
+        db.commit()
+
+
+@router.delete("/photo", status_code=204)
+def remove_photo(request: Request, db: DB) -> None:
+    user, _ = authorize(db, request, "session")
+    if user.photo_key:
+        with storage(request).change([user.photo_key]):
+            user.photo_key = None
+            db.commit()

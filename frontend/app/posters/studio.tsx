@@ -1,113 +1,78 @@
-import { useSearchParams } from "next/navigation";
 import DownloadPNG from "./download";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import {
-  ArrowUpRight,
-  FilePenLine,
-  Plus,
-  Images,
-  CheckCircle,
-  CircleAlert,
-  Building2,
-} from "lucide-react";
+import { Plus, Images, ImageOff, Hourglass } from "lucide-react";
 import { apiOrigin } from "../[step]/api";
-import { explain, Profile } from "../dashboard/api";
-import { formats, profiles, posters, Summary } from "./api";
+import { explain } from "../dashboard/api";
+import { formats, posters, Summary } from "./api";
 
-export default function Studio({
-  user,
-  first,
-  page,
-}: {
-  user: string;
-  first: Profile[];
-  page: number;
-}) {
-  const preferred = Number(useSearchParams().get("business"));
-  const [options, setOptions] = useState(first);
-  const [business, setBusiness] = useState(
-    first.find((p) => p.id === preferred)?.id || first[0]?.id || 0,
-  );
-  const [recent, setRecent] = useState<Summary[]>();
-  const [error, setError] = useState("");
-  const [offset, setOffset] = useState(0);
-  useEffect(() => {
-    let active = true;
-    if (first.length > 12 || page)
-      profiles()
-        .then((rows) => {
-          if (active) {
-            setOptions(rows);
-            if (rows.some((p) => p.id === preferred)) setBusiness(preferred);
-          }
-        })
-        .catch((e) => setError(explain(e)));
-    return () => {
-      active = false;
-    };
-  }, [page, first, preferred]);
-  useEffect(() => {
-    let active = true;
-    setRecent(undefined);
-    setError("");
-    if (business)
-      posters<Summary[]>(
-        "?business_id=" + business + "&limit=5&offset=" + offset,
-      )
-        .then((data) => {
-          if (active) setRecent(data);
-        })
-        .catch((e) => {
-          if (active) setError(explain(e));
-        });
-    else setRecent([]);
-    return () => {
-      active = false;
-    };
-  }, [business, offset]);
+const labels = {
+  ready: "Ready",
+  failed: "Failed",
+  generating: "Generating",
+  queued: "Queued",
+  pending: "Queued",
+  running: "Generating",
+  approved: "Approved",
+  review: "Review",
+};
+type Item = Summary & { outcome: keyof typeof labels; description: string };
+export default function Studio() {
   const [overview, setOverview] = useState<{
     total: number;
     success: number;
     failed: number;
     businesses: number;
-    gallery: Summary[];
+    gallery: Item[];
   }>();
   const [all, setAll] = useState(false);
   const [galleryOffset, setGalleryOffset] = useState(0);
   const [galleryError, setGalleryError] = useState("");
   useEffect(() => {
     let active = true;
-    posters<typeof overview>("/overview?offset=" + galleryOffset)
-      .then((data) => {
-        if (active) setOverview(data);
-      })
-      .catch((e) => {
-        if (active) setGalleryError(explain(e));
-      });
+    let timer: ReturnType<typeof setTimeout>;
+    function refresh() {
+      posters<NonNullable<typeof overview>>("/overview?offset=" + galleryOffset)
+        .then((data) => {
+          if (active) {
+            setOverview(data);
+            setGalleryError("");
+            if (
+              data.gallery.some((x) =>
+                ["generating", "queued", "running", "pending"].includes(
+                  x.outcome,
+                ),
+              )
+            )
+              timer = setTimeout(refresh, 5000);
+          }
+        })
+        .catch((e) => {
+          if (active) setGalleryError(explain(e));
+        });
+    }
+    refresh();
     return () => {
+      clearTimeout(timer);
       active = false;
     };
   }, [galleryOffset]);
   useEffect(() => {
-    if (overview && location.hash === "#gallery") {
+    if (overview && !all && location.hash === "#gallery") {
       setAll(true);
       document.getElementById("gallery")?.scrollIntoView();
     }
-  }, [overview]);
+  }, [!!overview]);
   return (
     <div className="studio">
       <div className="row welcome">
         <div>
-          <h1>Welcome, {user}</h1>
-          <p>Turn your ideas into professional posters.</p>
+          <h1>Welcome back</h1>
+          <p>Your creative workspace, all in one place.</p>
         </div>
-        <Link
-          className="primary"
-          href={business ? "/posters/new?business=" + business : "/business"}
-        >
+        <Link className="primary" href={"/posters/new"}>
           <Plus size={18} />
-          {business ? "Create Poster" : "Add business"}
+          Create Poster
         </Link>
       </div>
       {galleryError && <p role="alert">{galleryError}</p>}
@@ -116,27 +81,21 @@ export default function Studio({
           <div className="metrics">
             {(
               [
-                ["Total generations", overview.total, Images],
-                ["Successful", overview.success, CheckCircle],
-                ["Failed", overview.failed, CircleAlert],
-                ["Businesses", overview.businesses, Building2],
+                ["Total generations", overview.total],
+                ["Successful", overview.success],
+                ["Failed", overview.failed],
+                ["Businesses", overview.businesses],
               ] as const
-            ).map(([label, value, Icon]) => (
+            ).map(([label, value]) => (
               <div key={label}>
-                <span>
-                  <Icon size={16} />
-                  {label}
-                </span>
+                <span>{label}</span>
                 <strong>{value}</strong>
               </div>
             ))}
           </div>
-          <small>
-            Latest generation per saved project, including jobs in progress.
-          </small>
           <div className="row heading" id="gallery">
-            <h2>{all ? "Poster history" : "Recent posters"}</h2>
-            {overview.success > 0 && (
+            <h2>{all ? "Poster history" : "Recent Posters"}</h2>
+            {overview.total > 4 && (
               <button
                 onClick={() => {
                   setAll(!all);
@@ -156,8 +115,8 @@ export default function Studio({
           ) : (
             <section className="empty">
               <Images />
-              <h3>No finished posters yet</h3>
-              <Link href={business ? "/posters/new" : "/business"}>
+              <h3>No posters yet</h3>
+              <Link href={overview.businesses ? "/posters/new" : "/business"}>
                 Start your first poster
               </Link>
             </section>
@@ -169,7 +128,7 @@ export default function Studio({
                   Previous
                 </button>
               )}
-              {galleryOffset + 12 < overview.success && (
+              {galleryOffset + 12 < overview.total && (
                 <button onClick={() => setGalleryOffset(galleryOffset + 12)}>
                   Next
                 </button>
@@ -178,81 +137,45 @@ export default function Studio({
           )}
         </>
       )}
-      <div id="recent-projects" className="row heading">
-        <h2>Recent projects</h2>
-        {options.length > 0 && (
-          <select
-            aria-label="Business profile"
-            value={business}
-            onChange={(e) => {
-              setBusiness(Number(e.target.value));
-              setOffset(0);
-            }}
-          >
-            {options.map((p) => (
-              <option value={p.id} key={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        )}
-      </div>
-      {error ? (
-        <p role="alert">{error}</p>
-      ) : !recent ? (
-        <p role="status">Loading projects…</p>
-      ) : recent.length === 0 ? (
-        <section className="blank">
-          <FilePenLine size={26} />
-          <div>
-            <h3>No poster drafts yet</h3>
-            <p>Your saved drafts will appear here.</p>
-          </div>
-        </section>
-      ) : (
-        <div className="recent">
-          {recent.slice(0, 4).map((row) => (
-            <Link key={row.id} href={"/posters/" + row.id}>
-              <FilePenLine />
-              <div>
-                <strong>{row.title || "Untitled poster"}</strong>
-                <p>
-                  {formats[row.poster_format][0]} · {row.width} × {row.height}
-                </p>
-              </div>
-              <small>
-                Draft · {new Date(row.updated_at).toLocaleDateString()}
-              </small>
-              <ArrowUpRight size={16} />
-            </Link>
-          ))}
-        </div>
-      )}
-      <div className="tools pager">
-        {offset > 0 && (
-          <button onClick={() => setOffset(offset - 4)}>Newer drafts</button>
-        )}
-        {recent && recent.length > 4 && (
-          <button onClick={() => setOffset(offset + 4)}>Older drafts</button>
-        )}
-      </div>
     </div>
   );
 }
-function Thumbnail({ item }: { item: Summary }) {
+function Thumbnail({ item }: { item: Item }) {
   const src = apiOrigin + "/api/posters/" + item.id + "/image";
+  const description =
+    item.title?.trim() ||
+    item.description?.trim() ||
+    formats[item.poster_format][0];
+  const words = description.replace(/\s+/g, " ");
+  const short = Array.from(words).slice(0, 60).join("");
   const title =
-    item.title || item.business_name + " · " + formats[item.poster_format][0];
+    short === words ? words : (short.replace(/\s+\S*$/, "") || short) + "…";
+  const status = labels[item.outcome];
   return (
-    <article>
-      <Link href={"/posters/" + item.id}>
-        <img src={src} alt={title} loading="lazy" />
+    <article data-status={status}>
+      <Link href={"/posters/" + item.id} aria-label={"View " + title}>
+        {item.outcome === "ready" ? (
+          <img src={src} alt={title} loading="lazy" />
+        ) : item.outcome === "failed" ? (
+          <ImageOff aria-hidden />
+        ) : (
+          <Hourglass aria-hidden />
+        )}
       </Link>
+      <div className="row details">
+        <time dateTime={item.created_at}>
+          {new Date(item.created_at).toLocaleDateString(undefined, {
+            dateStyle: "medium",
+          })}
+        </time>
+        <span>{status}</span>
+      </div>
       <strong>{title}</strong>
-      <small>{new Date(item.created_at).toLocaleDateString()}</small>
-      <div className="row">
+      <div className="row gallery-actions">
         <Link href={"/posters/" + item.id}>View</Link>
-        <DownloadPNG title={title} id={item.id} image={src} />
+        {item.outcome === "ready" && (
+          <DownloadPNG title={title} id={item.id} image={src} />
+        )}
       </div>
     </article>
   );
