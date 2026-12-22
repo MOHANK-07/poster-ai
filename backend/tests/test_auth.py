@@ -304,3 +304,73 @@ def test_change_password(client):
     assert send(c, "logout", {}).is_success
     assert send(c, "login", c.login).status_code == 401
     assert send(c, "login", c.login | {"password": NEW}).is_success
+
+
+def test_browser_switch_replaces_presented_tickets_only(client):
+    c = client
+    activate(c)
+    second = {"email": "b" + c.email, "username": "b" + c.username}
+    assert send(c, "register", c.register | second).is_success
+    assert send(
+        c, "verify-email", {"email": second["email"], "otp": c.inbox.call_args.args[-1]}
+    ).is_success
+
+    def login_as(email):
+        result = send(c, "login", c.login | {"identifier": email})
+        assert result.json()["email"] == email
+        return result.headers["set-cookie"].split(";")[0]
+
+    def me(cookie):
+        return c.get(API + "me", headers={"cookie": cookie})
+
+    separate = login_as(c.email)
+    c.cookies.clear()
+    first = login_as(c.email)
+    assert send(c, "verify-otp", recovery(c)).is_success
+    reset = c.cookies.get(cookie_name(settings, "reset"))
+    assert (
+        send(
+            c, "login", {"identifier": second["email"], "password": "wrong"}
+        ).status_code
+        == 401
+    )
+    assert me(first).is_success
+    other = login_as(second["email"])
+    assert me(first).status_code == 401
+    assert me(separate).json()["email"] == c.email
+    assert c.cookies.get(cookie_name(settings, "reset")) is None
+    assert (
+        c.post(
+            API + "reset-password",
+            headers={"cookie": cookie_name(settings, "reset") + "=" + reset},
+            json={"password": NEW, "confirm_password": NEW},
+        ).status_code
+        == 401
+    )
+    assert c.get(API + "me").json()["email"] == second["email"]
+    assert send(c, "logout", {}).is_success
+    assert me(other).status_code == 401
+    assert c.cookies.get(cookie_name(settings, "session")) is None
+    login_as(c.email)
+    assert c.get(API + "me").json()["email"] == c.email
+
+
+def test_register_while_signed_in_requires_new_login(client):
+    c = client
+    activate(c)
+    session = send(c, "login", c.login).headers["set-cookie"].split(";")[0]
+    assert send(
+        c,
+        "register",
+        c.register | {"email": "b" + c.email, "username": "b" + c.username},
+    ).is_success
+    assert c.get(API + "me").status_code == 401
+    assert c.get(API + "me", headers={"cookie": session}).status_code == 401
+
+
+def test_invalid_logout_clears_cookie(client):
+    name = cookie_name(settings, "session")
+    result = client.post(API + "logout", headers={"cookie": name + "=invalid"}, json={})
+    assert result.status_code == 401
+    header = result.headers["set-cookie"]
+    assert name in header and "Max-Age=0" in header and "Path=/" in header

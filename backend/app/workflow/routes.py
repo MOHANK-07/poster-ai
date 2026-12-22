@@ -140,6 +140,9 @@ def view(row: Workflow | None, render: Render | None = None) -> Result:
     detail, _, timestamp = failure.partition("|")
     stage, _, code = detail.rpartition("/")
     retry_at = datetime.fromisoformat(timestamp) if timestamp else None
+    if stage == "image" and code.startswith("accounts:"):
+        # Keep both categories in storage, expose the final one in the existing API.
+        code = code.rsplit(":", 1)[-1]
     message = ERRORS.get(code)
     if stage in {"image", "render", "storage", "reference"}:
         message = provider.MESSAGES.get(code, message)
@@ -247,7 +250,10 @@ def record_failure(
         service = (
             "storage" if code in {"reference", "logo", "storage"} else "cloudflare"
         )
-    if not isinstance(exc, Failure) or not exc.service:
+    if isinstance(exc, provider.Failure) and exc.logged:
+        if exc.primary:
+            code = f"accounts:{exc.primary}:{code}"
+    elif not isinstance(exc, Failure) or not exc.service:
         if stage == "image" and isinstance(exc, provider.Failure):
             log_failure(
                 service,
@@ -339,7 +345,7 @@ def run(
                     settings,
                     store,
                     thread,
-                    provider.Cloudflare(settings),
+                    provider.Cloudflare(settings, thread_id=thread),
                     publish,
                     reference,
                     logo,

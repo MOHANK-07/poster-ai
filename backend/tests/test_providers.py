@@ -25,6 +25,8 @@ RUN = providers.BASE_URL + "/accounts/" + "a" * 32 + "/ai/run/"
 def api(monkeypatch):
     for key, value in {
         "cerebras_api_key": None,
+        "cloudflare_fallback_account_id": None,
+        "cloudflare_fallback_api_token": None,
         "cloudflare_image_model": provider.KLEIN_9B,
         "cloudflare_text_model": providers.TEXT_MODEL,
         "cloudflare_vision_model": providers.VISION_MODEL,
@@ -482,7 +484,7 @@ def test_double_failure_persisted(owned, trial):
     assert len(trial.requests) == 2
 
 
-def test_image_never_falls_back(owned, trial, caplog):
+def test_image_never_uses_cerebras(owned, trial, caplog):
     c = project(owned)
     trial.responses.extend(["Success", error(503)])
     c.action()

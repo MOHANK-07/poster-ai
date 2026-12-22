@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     cerebras_api_key: SecretStr | None = None
     cloudflare_account_id: SecretStr | None = None
     cloudflare_api_token: SecretStr | None = None
+    cloudflare_fallback_account_id: SecretStr | None = None
+    cloudflare_fallback_api_token: SecretStr | None = None
     cloudflare_text_model: str = ""
     cloudflare_vision_model: str = ""
     cloudflare_image_model: str = ""

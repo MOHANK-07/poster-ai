@@ -2,6 +2,42 @@
 
 PosterAI includes a [service status page](http://localhost:3000), [registration](http://localhost:3000/register), [login](http://localhost:3000/login) and [password recovery](http://localhost:3000/forgot-password). Next.js checks service health on the server. Authentication forms call FastAPI directly with credentialed browser requests. PostgreSQL holds account, challenge, rate limit and session data. Alembic manages the schema.
 
+## Agent workflow
+
+PosterAI uses a Python LangGraph state graph to turn an authenticated brief into a private PNG.
+
+```mermaid
+flowchart LR
+  A["Authenticated brief"] --> B["Validate owned assets"]
+  B -->|Reference supplied| C["Vision · extract visual notes"]
+  B -->|No reference| D["Prompt engineering"]
+  C --> D
+  D --> E["Cloudflare FLUX.2 · generate image"]
+  E --> F["Pillow · compose final PNG"]
+  F --> G["Private storage and PostgreSQL result"]
+  G --> H["Authenticated preview and download"]
+```
+
+| Node | Inputs and outputs |
+| --- | --- |
+| `reference` | Resolves owner-scoped reference and logo files and validates uploaded images. |
+| `vision` | Uses Cloudflare Qwen 3.8 27B for visual notes, with optional Cerebras Qwen 3.8 27B fallback. Runs only when a reference exists. |
+| `prompt` | Converts the brief and optional notes into plain-text creative direction using Cloudflare GPT-OSS 120B, with optional Cerebras GPT-OSS 120B fallback. |
+| `image` | Calls the configured Cloudflare FLUX.2 Klein model. Eligible failures allow one attempt on a configured secondary Cloudflare account using the same payload. Pillow fits the artwork to the target size and composes the selected logo. |
+
+FastAPI accepts a versioned generation POST and returns HTTP 202. An in-process background task runs the graph with PostgreSQL checkpointing. Uploaded pixels stay outside the graph state. The browser polls the workflow status. Active or successful jobs are reused on duplicate submission, and failures preserve the draft. Image retrieval checks the authenticated poster owner.
+
+- [LangGraph state and routing](backend/app/workflow/graph.py)
+- [Generation API, persistence and job lifecycle](backend/app/workflow/routes.py)
+- [Text and vision adapters](backend/app/workflow/providers.py) and [image adapter](backend/app/images/provider.py)
+
+## Render preview
+
+The [Render Blueprint](render.yaml) provisions one Docker web service and a fresh PostgreSQL database. Next.js forwards same-origin `/api/*` requests to FastAPI. The container applies Alembic migrations on startup and Render checks `/api/health`.
+
+The free database expires after 30 days. Uploaded and generated images live on temporary disk and can be lost when the service restarts or redeploys. Configure the SMTP and AI provider variables documented below in Render before using registration, password recovery or generation. The SMTP relay must support an outbound port allowed by Render Free. [Render Free service limits](https://render.com/docs/free)
+
+
 ## One-click launch on Linux
 
 Open **Start PosterAI.desktop** in the project folder. If your desktop shows **Allow Launching**, enable it once. The shortcut points to this checkout. From a terminal in the project folder, the equivalent command is:
@@ -195,7 +231,7 @@ Run `python -m pytest -q`, `ruff check app tests migrations/env.py migrations/ve
 
 Run `alembic upgrade head` from the backend before starting the updated API. The launcher handles this automatically. Migration 0007 extends the workflow status constraint to allow a finished image without an approval timestamp. Existing renders remain accessible. A legacy project with only generated text can start a new job from its saved brief.
 
-Select **Generate** on the last wizard step or open a saved poster and choose **Generate**. **Create draft** saves without inference. The manual editor stays independent. Save changes to instructions or the transcript before generating. As before, saving a changed brief clears its previous workflow and render.
+Open **Workspace**, describe the poster, choose an aspect ratio, and select **Generate**. Attach a reference or opt in to saved company details as needed. Follow progress in the Workspace, then preview or download the PNG.
 
 ### Cloudflare Workers AI
 
@@ -207,7 +243,7 @@ Cloudflare Workers AI handles text and reference-image analysis using the same a
 | Optional reference analysis | `CLOUDFLARE_VISION_MODEL=@cf/qwen/qwen3.8-27b` |
 | Artwork | `CLOUDFLARE_IMAGE_MODEL=@cf/black-forest-labs/flux-2-klein-9b` |
 
-Keep the existing `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_BASE_URL`, and `CLOUDFLARE_WORKERS_FREE_CONFIRMED` on the backend. Cloudflare controls billing. PosterAI’s free-plan flag records an operator confirmation and cannot detect a later plan change. Each node sends at most one request per provider. No transport retries, redirects or automatic artwork retries are enabled. A valid `Retry-After` delays manual retry, and Cloudflare code `3036` blocks the affected workflow until at least midnight UTC. Code `3040` is temporary capacity pressure. The browser polls status during a cooldown without submitting generation.
+Keep the existing `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_BASE_URL`, and `CLOUDFLARE_WORKERS_FREE_CONFIRMED` on the backend. Cloudflare controls billing. PosterAI’s free-plan flag records an operator confirmation and cannot detect a later plan change. Each language node sends at most one request per provider. The image node sends at most one request per configured account. Transport retries and redirects are disabled. A valid `Retry-After` delays manual retry, and Cloudflare code `3036` blocks the affected workflow until at least midnight UTC. Code `3040` is temporary capacity pressure. The browser polls status during a cooldown without submitting generation.
 
 The backend reads the repository root `.env`. The image adapter accepts the configured Klein 9B or Klein 4B model. The graph sends the saved brief, transcript, business name, branch, selected contacts, format, dimensions and logo placement preference to the text model. Only select references and details you can share with Cloudflare and, when enabled, Cerebras. A reference triggers one vision call before prompt engineering. Its design notes are untrusted visual guidance. Both models return plain text. The exact templates are in [prompts.py](backend/app/workflow/prompts.py).
 
@@ -218,6 +254,10 @@ Set `CEREBRAS_API_KEY` in the repository-root `.env` **only for a Free Trial acc
 On timeout, connection failure, rate limiting, temporary 500/502/503/504 responses or invalid provider output, the failing language node can send the same messages once to Cerebras Chat Completions. Prompt engineering uses `gpt-oss-120b` (2,048 completion tokens) and reference analysis uses `qwen-3.8-27b` (1,536 completion tokens) with a single sanitized inline PNG. Both require plain text. Authentication, unsupported requests, invalid assets, safety refusals and internal errors stop the node. Logs correlate both attempts by workflow ID and stage. A double failure stores both categories in the existing failure field. The image node always uses Cloudflare.
 
 ### Artwork
+
+Optional image failover uses `CLOUDFLARE_FALLBACK_ACCOUNT_ID` and `CLOUDFLARE_FALLBACK_API_TOKEN` from the same root environment. Confirm Workers Free for both accounts before enabling it. Missing credentials, a malformed ID, an unsafe token or a duplicate account ID leave the primary route alone. PosterAI cannot check the account plan or token permissions offline.
+
+A rate limit (HTTP 429), connection failure, timeout or temporary HTTP 500/502/503/504 can send the same multipart body once to the second account using the same model. Explicit daily exhaustion (3036), permission, policy, model and payload errors stop immediately. A timeout can occur after the primary service has accepted the request, so both accounts may consume usage. If both attempts fail, the workflow stores both categories and honors the later retry deadline. The browser receives the final category.
 
 Klein receives the creative prompt and, when selected, a revalidated PNG reference up to 496 pixels per side as multipart `input_image_0`. Inference targets roughly one megapixel within 256–1920 pixels per axis. The model draws the entire poster, including lettering. Check the spelling, contact details and factual claims before publishing. Pillow fits the full image to the requested dimensions with padding when necessary, adds the selected logo locally and writes a private 300 ppi PNG.
 

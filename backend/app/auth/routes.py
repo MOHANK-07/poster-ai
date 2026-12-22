@@ -6,7 +6,7 @@ from sqlalchemy import delete, or_, select
 from sqlalchemy.exc import IntegrityError
 
 from app.business.storage import sanitized, storage
-from app.core.errors import Problem
+from app.core.errors import Problem, error
 
 from . import mail
 from .models import OTP, Ticket, User
@@ -25,6 +25,7 @@ from .security import (
     authorize,
     consume,
     cookie_name,
+    digest,
     dummy_hash,
     grant,
     guard,
@@ -40,7 +41,9 @@ router = APIRouter(
 
 
 @router.post("/register", status_code=201)
-def register(data: Registration, request: Request, db: DB) -> Message:
+def register(
+    data: Registration, request: Request, response: Response, db: DB
+) -> Message:
     settings = request.app.state.settings
     user = User(
         email=data.email,
@@ -60,6 +63,7 @@ def register(data: Registration, request: Request, db: DB) -> Message:
         ) from None
     code = issue(db, user, "verify", settings)
     mail.deliver(settings, user.email, "verify", code)
+    revoke_browser(db, request, response)
     db.commit()
     return Message(message="Check your email for a verification code.")
 
@@ -128,6 +132,7 @@ def login(data: Login, request: Request, response: Response, db: DB) -> Profile:
         raise Problem(403, "unverified", "Verify your email before signing in.")
     if not user.is_active:
         raise Problem(403, "inactive", "Account unavailable.")
+    revoke_browser(db, request, response, replacing_session=True)
     grant(db, response, user, settings, "session")
     return Profile.model_validate(user, from_attributes=True)
 
@@ -142,18 +147,45 @@ def clear(response: Response, request: Request, purpose: str) -> None:
     settings = request.app.state.settings
     response.delete_cookie(
         cookie_name(settings, purpose),
+        path="/",
         secure=settings.cookie_secure,
         httponly=True,
         samesite="lax",
     )
 
 
-@router.post("/logout")
-def logout(request: Request, response: Response, db: DB) -> Message:
-    _, ticket = authorize(db, request, "session")
-    db.delete(ticket)
+def revoke_browser(
+    db: DB, request: Request, response: Response, *, replacing_session: bool = False
+) -> None:
+    """Revoke only the tickets presented by this browser, in the caller's transaction."""
+    settings = request.app.state.settings
+    for purpose in ("session", "reset"):
+        token = request.cookies.get(cookie_name(settings, purpose))
+        if token:
+            db.execute(
+                delete(Ticket).filter_by(
+                    digest=digest(settings, token), purpose=purpose
+                )
+            )
+        # Login overwrites the session cookie with the same name and scope.
+        if purpose == "session" and replacing_session:
+            continue
+        if token or purpose == "session":
+            clear(response, request, purpose)
+
+
+@router.post("/logout", response_model=Message)
+def logout(request: Request, response: Response, db: DB) -> Message | Response:
+    try:
+        authorize(db, request, "session")
+    except Problem as exc:
+        if exc.code != "invalid_session":
+            raise
+        response = error(exc.status, exc.code, exc.message)
+    revoke_browser(db, request, response)
     db.commit()
-    clear(response, request, "session")
+    if response.status_code == 401:
+        return response
     return Message(message="Signed out.")
 
 
@@ -174,9 +206,8 @@ def reset(data: Password, request: Request, response: Response, db: DB) -> Messa
     user.password_hash = hasher.hash(data.password.get_secret_value())
     db.execute(delete(Ticket).filter_by(user_id=user.id))
     db.execute(delete(OTP).filter_by(user_id=user.id, purpose="reset"))
+    revoke_browser(db, request, response)
     db.commit()
-    clear(response, request, "session")
-    clear(response, request, "reset")
     return Message(message="Password changed. Sign in with your new password.")
 
 

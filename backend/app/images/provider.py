@@ -1,6 +1,8 @@
 import base64
 import json
+import logging
 import re
+from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
 from time import monotonic
@@ -9,6 +11,7 @@ from typing import Protocol
 import httpx
 
 from app.core.config import Settings
+from app.core.errors import generation_logger
 
 MESSAGES = {
     "unavailable": "Cloudflare artwork requires a configured Workers Free account.",
@@ -18,6 +21,8 @@ MESSAGES = {
     "render": "Poster layout or rendering failed.",
     "database": "The poster could not be saved to the database.",
     "quota": "Cloudflare’s daily free allocation is exhausted. Try again after 00:00 UTC.",
+    "request": "The artwork request was rejected. Check your brief and image.",
+    "refusal": "The artwork request was declined. Try a different idea or reference.",
     "limited": "Cloudflare is rate limiting artwork requests. Wait a few minutes before retrying.",
     "credentials": "Cloudflare denied access. Check the account and Workers AI token permissions.",
     "reference": "The selected reference could not be processed. Check your business assets.",
@@ -35,6 +40,8 @@ class Failure(Exception):
         self, code: str, *, status: int | None = None, detail: str | None = None
     ):
         super().__init__(code)
+        self.primary: Failure | None = None
+        self.logged = False
         self.status = status
         self.detail = detail
         self.retry_at: datetime | None = None
@@ -108,7 +115,9 @@ def receive(response: httpx.Response, deadline: float) -> bytes:
             raise Failure("invalid") from None
         body = {}
     if not isinstance(body, dict):
-        raise Failure("invalid")
+        if response.is_success:
+            raise Failure("invalid")
+        body = {}
     errors = body.get("errors") or []
     codes = (
         [
@@ -123,16 +132,43 @@ def receive(response: httpx.Response, deadline: float) -> bytes:
     def error(code):
         return Failure(code, status=response.status_code, detail=",".join(codes[:3]))
 
-    if "3036" in codes:
-        raise error("quota")
-    if response.status_code in (404, 410) or "5035" in codes:
-        raise error("model")
-    if response.status_code in (408, 504):
-        raise error("timeout")
-    if response.status_code == 429 or "3040" in codes:
-        raise error("limited")
     if response.status_code in (401, 403):
         raise error("credentials")
+    if "3036" in codes:
+        raise error("quota")
+    if response.status_code in (404, 410) or {"5035", "5028", "3042"}.intersection(
+        codes
+    ):
+        raise error("model")
+    # Explicit policy and payload rejections take precedence over transient statuses.
+    if not response.is_success or errors or body.get("success") is False:
+        reason = str(errors or body.get("error") or body.get("message") or "")
+        if re.search(
+            r"safety|content[ _-]?(filter|policy)|moderation|refusal|prompt refused|nsfw",
+            reason,
+            re.IGNORECASE,
+        ):
+            raise error("refusal")
+        if re.search(
+            r"(invalid|unknown|unsupported) model|model not found",
+            reason,
+            re.IGNORECASE,
+        ):
+            raise error("model")
+        if (
+            response.status_code in (400, 413, 415, 422)
+            or "3006" in codes
+            or re.search(
+                r"(invalid|unsupported|malformed) (image|input|payload|request)",
+                reason,
+                re.IGNORECASE,
+            )
+        ):
+            raise error("request")
+    if response.status_code in (408, 504):
+        raise error("timeout")
+    if response.status_code == 429 or ("3040" in codes and response.is_success):
+        raise error("limited")
     if not response.is_success or errors or body.get("success") is False:
         raise error("provider")
     try:
@@ -141,20 +177,126 @@ def receive(response: httpx.Response, deadline: float) -> bytes:
         raise Failure("invalid") from None
 
 
-class Cloudflare:
-    supports_reference = True  # Both allowlisted Klein models accept input_image_0.
+def fallback_configured(settings: Settings) -> bool:
+    account = settings.cloudflare_fallback_account_id
+    token = settings.cloudflare_fallback_api_token
+    return bool(
+        configured(settings)
+        and account
+        and token
+        and re.fullmatch("[0-9a-fA-F]{32}", account.get_secret_value())
+        and account.get_secret_value().lower()
+        != settings.cloudflare_account_id.get_secret_value().lower()
+        and re.fullmatch("[!-~]+", token.get_secret_value())
+    )
 
-    def __init__(self, settings: Settings):
+
+def recoverable(error: Failure) -> bool:
+    if (
+        error.status is not None
+        and 400 <= error.status < 500
+        and error.status not in (408, 429)
+    ):
+        return False
+    return (
+        str(error) in {"timeout", "network"}
+        or (str(error) == "limited" and error.status == 429)
+        or (str(error) == "provider" and error.status in {500, 502, 503, 504})
+    )
+
+
+class Cloudflare:
+    supports_reference = True
+
+    def __init__(self, settings: Settings, *, thread_id: str | None = None):
         self.settings = settings
+        self.thread_id = thread_id
+
+    def _send(
+        self, payload: bytes, content_type: str, *, fallback: bool
+    ) -> tuple[bytes, int]:
+        from .composition import decode
+
+        s = self.settings
+        account = (
+            s.cloudflare_fallback_account_id if fallback else s.cloudflare_account_id
+        )
+        token = s.cloudflare_fallback_api_token if fallback else s.cloudflare_api_token
+        if not account or not token:
+            raise Failure("configuration")
+        request = httpx.Request(
+            "POST",
+            f"{BASE_URL}/accounts/{account.get_secret_value()}/ai/run/{s.cloudflare_image_model}",
+            headers={
+                "Authorization": f"Bearer {token.get_secret_value()}",
+                "Accept-Encoding": "identity",
+                "Content-Type": content_type,
+            },
+            content=payload,
+            extensions={"timeout": httpx.Timeout(75, connect=5).as_dict()},
+        )
+        deadline = monotonic() + 90
+        status = None
+        try:
+            # Direct transport avoids logging account URLs or following redirects.
+            with (
+                httpx.HTTPTransport(retries=0) as transport,
+                closing(transport.handle_request(request)) as response,
+            ):
+                status = response.status_code
+                try:
+                    raw = receive(response, deadline)
+                    decode(raw).close()
+                except Failure as exc:
+                    exc.status = status
+                    if str(exc) in {"quota", "limited", "timeout", "provider"}:
+                        exc.retry_at = retry_deadline(
+                            response.headers.get("Retry-After"), datetime.now(UTC)
+                        )
+                    raise
+        except (httpx.TimeoutException, TimeoutError):
+            raise Failure("timeout", status=status) from None
+        except (
+            httpx.NetworkError,
+            httpx.RemoteProtocolError,
+            httpx.ProxyError,
+            ConnectionError,
+        ):
+            raise Failure("network", status=status) from None
+        except httpx.HTTPError:
+            raise Failure("invalid", status=status) from None
+        return raw, status
+
+    def _log(
+        self, role: str, result: str, status: int | None, error: Failure | None = None
+    ) -> None:
+        if error:
+            error.logged = True
+        category = str(error) if error else "success"
+        generation_logger.log(
+            logging.WARNING if error else logging.INFO,
+            json.dumps(
+                {
+                    "timestamp": datetime.now(UTC).isoformat(),
+                    "workflow_id": self.thread_id,
+                    "service": "cloudflare",
+                    "stage": "image",
+                    "account_role": role,
+                    "model": self.settings.cloudflare_image_model,
+                    "http_status": status,
+                    "category": category,
+                    "message": MESSAGES.get(category),
+                    "fallback_attempted": result != "skipped",
+                    "fallback_result": result,
+                }
+            ),
+        )
 
     def generate(
         self, prompt: str, size: tuple[int, int], reference: bytes | None = None
     ) -> bytes:
-        s = self.settings
-        if not configured(s):
+        if not configured(self.settings):
             raise Failure("configuration")
-        account = s.cloudflare_account_id.get_secret_value()
-        token = s.cloudflare_api_token.get_secret_value()
         width, height = artwork_size(size)
         files = {
             "prompt": (None, prompt),
@@ -163,42 +305,29 @@ class Cloudflare:
         }
         if reference is not None:
             files["input_image_0"] = ("reference.png", reference, "image/png")
+        # Encode once, including the boundary. Credentials never enter the body.
+        form = httpx.Request("POST", BASE_URL, files=files)
+        payload, content_type = form.read(), form.headers["Content-Type"]
         try:
-            # Direct transport keeps the account-bearing URL out of HTTPX request logs.
-            with httpx.HTTPTransport(retries=0) as transport:
-                request = httpx.Request(
-                    "POST",
-                    f"{BASE_URL}/accounts/{account}/ai/run/{s.cloudflare_image_model}",
-                    headers={
-                        "Authorization": f"Bearer {token}",
-                        "Accept-Encoding": "identity",
-                    },
-                    files=files,
-                    extensions={"timeout": httpx.Timeout(75, connect=5).as_dict()},
-                )
-                deadline = monotonic() + 90
-                response = transport.handle_request(request)
-                try:
-                    try:
-                        raw = receive(response, deadline)
-                    except Failure as exc:
-                        exc.status = response.status_code
-                        if str(exc) in {"quota", "limited", "timeout", "provider"}:
-                            exc.retry_at = retry_deadline(
-                                response.headers.get("Retry-After"), datetime.now(UTC)
-                            )
-                        raise
-                finally:
-                    response.close()
-        except httpx.TimeoutException:
-            raise Failure("timeout") from None
-        except httpx.HTTPError as exc:
-            raise Failure("network", detail=type(exc).__name__) from None
-        from .composition import decode
-
-        try:
-            decode(raw).close()
-        except Failure as exc:
-            exc.status = response.status_code
-            raise
+            raw, status = self._send(payload, content_type, fallback=False)
+        except Failure as primary:
+            switch = recoverable(primary) and fallback_configured(self.settings)
+            self._log(
+                "primary", "starting" if switch else "skipped", primary.status, primary
+            )
+            if not switch:
+                raise
+            try:
+                raw, status = self._send(payload, content_type, fallback=True)
+            except Failure as secondary:
+                secondary.primary = primary
+                if primary.retry_at:
+                    secondary.retry_at = max(
+                        primary.retry_at, secondary.retry_at or primary.retry_at
+                    )
+                self._log("fallback", "failed", secondary.status, secondary)
+                raise secondary from primary
+            self._log("fallback", "success", status)
+        else:
+            self._log("primary", "skipped", status)
         return raw

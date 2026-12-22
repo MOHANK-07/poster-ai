@@ -1,7 +1,7 @@
 "use client";
 import { useState, useEffect } from "react";
 import { Eye, EyeOff } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { leaveWorkspace } from "./session";
 import { request } from "../[step]/api";
 import { explain } from "../dashboard/api";
 import Link from "next/link";
@@ -39,7 +39,6 @@ export default function Settings({
 }: {
   changePassword?: boolean;
 }) {
-  const router = useRouter();
   const [user, setUser] = useState<{ username: string; email: string }>();
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -47,8 +46,8 @@ export default function Settings({
   useEffect(() => {
     request("me")
       .then(setUser)
-      .catch(() => router.replace("/login"));
-  }, [router]);
+      .catch(() => leaveWorkspace());
+  }, []);
   return (
     <main className="workspace">
       <WorkspaceHeader active="settings" user={user?.username} />

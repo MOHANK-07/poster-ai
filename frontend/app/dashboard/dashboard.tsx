@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
+import { leaveWorkspace } from "../components/session";
 import { useRouter } from "next/navigation";
 import {
   Plus,
@@ -42,7 +43,7 @@ export default function Dashboard({
     (e: unknown) => {
       if (e instanceof ApiError && e.code === "invalid_session") {
         setUser("");
-        router.replace("/login");
+        leaveWorkspace();
         return;
       }
       setError(explain(e));
@@ -56,14 +57,14 @@ export default function Dashboard({
       const identity = await request("me");
       setUser(identity.username);
       if (id) setDetail(await details(id));
-      else if (businessOnly)
+      else
         setProfiles(await api<Profile[]>("?offset=" + page * 12 + "&limit=13"));
     } catch (e) {
       fail(e);
     } finally {
       setPending(false);
     }
-  }, [id, page, fail, businessOnly]);
+  }, [id, page, fail]);
   useEffect(() => {
     const flash = sessionStorage.getItem("businessNotice");
     if (flash) setNotice(flash);

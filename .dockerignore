@@ -1,0 +1,13 @@
+.git
+**/.env*
+**/.venv
+**/.next
+**/node_modules
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/.assets
+**/*.tsbuildinfo
+.postgres-local
+.postgres-tools
+.posterai-launch.lock

@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { leaveWorkspace } from "../components/session";
 import { useEffect, useState } from "react";
 import WorkspaceHeader from "../components/workspace-header";
 import { ApiError, request } from "../[step]/api";
@@ -16,7 +16,6 @@ export default function Project({ id }: { id: number }) {
   const [choices, setChoices] = useState<Profile[]>();
   const [item, setItem] = useState<Draft>();
   const [error, setError] = useState("");
-  const router = useRouter();
   useEffect(() => {
     let active = true;
     async function load() {
@@ -33,13 +32,13 @@ export default function Project({ id }: { id: number }) {
     load().catch((e) => {
       if (!active) return;
       if (e instanceof ApiError && e.code === "invalid_session")
-        router.replace("/login");
+        leaveWorkspace();
       else setError(explain(e));
     });
     return () => {
       active = false;
     };
-  }, [id, router]);
+  }, [id]);
   const business =
     choices?.length === 1 ? choices[0] : choices?.find((p) => p.is_default);
   return (

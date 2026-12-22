@@ -145,6 +145,7 @@ def grant(
         cookie_name(settings, purpose),
         token,
         max_age=seconds,
+        path="/",
         secure=settings.cookie_secure,
         httponly=True,
         samesite="lax",

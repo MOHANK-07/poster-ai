@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { resetSession } from "../components/session";
 import Identity from "../components/identity";
 import { ArrowRight, Eye, EyeOff, LoaderCircle } from "lucide-react";
 import type { Step } from "./page";
@@ -193,15 +194,38 @@ export default function Auth({ step, title }: { step: Step; title: string }) {
         return;
       }
       const result = await request(step === "account" ? "logout" : step, data);
+      if (step === "login") {
+        resetSession(true);
+        const current = await request("me");
+        if (
+          current.email !== result.email ||
+          current.username !== result.username
+        )
+          throw new ApiError(
+            "Your account changed. Sign in again.",
+            "session_changed",
+          );
+        window.location.replace("/dashboard");
+        return;
+      }
+      if (
+        step === "register" ||
+        step === "reset-password" ||
+        step === "account"
+      )
+        resetSession(false);
       if (verify) sessionStorage.removeItem(step);
       if (step === "register" || step === "forgot-password") {
         const next = step === "register" ? "verify-email" : "verify-otp";
         sessionStorage.setItem(next, data.email);
         sessionStorage.setItem(next + "-until", String(Date.now() + 60000));
-        go(next);
+        if (step === "register") window.location.replace("/verify-email");
+        else go(next);
       } else if (step === "verify-otp") go("reset-password", "Code verified.");
-      else if (step === "login") router.replace("/dashboard");
-      else go("login", result.message);
+      else if (step === "reset-password" || step === "account") {
+        sessionStorage.setItem("notice", result.message);
+        window.location.replace("/login");
+      } else go("login", result.message);
     } catch (e) {
       setError(
         e instanceof ApiError
@@ -217,7 +241,7 @@ export default function Auth({ step, title }: { step: Step; title: string }) {
     <main className="auth">
       <section className="entry">
         <Link className="brand" href="/">
-          <Identity/>
+          <Identity />
         </Link>
         <div className="sheet">
           <h1>{title}</h1>
@@ -362,7 +386,9 @@ export default function Auth({ step, title }: { step: Step; title: string }) {
               <>
                 New to PosterAI? <Link href="/register">Create an account</Link>
               </>
-            ) : step === "account" && identity ? <Link href="/dashboard">My businesses</Link> : (
+            ) : step === "account" && identity ? (
+              <Link href="/dashboard">My businesses</Link>
+            ) : (
               <>
                 {step === "register" ? "Already have an account? " : ""}
                 <Link href="/login">

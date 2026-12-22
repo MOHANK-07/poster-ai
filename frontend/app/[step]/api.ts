@@ -1,4 +1,7 @@
-export const apiOrigin = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+export const apiOrigin =
+  process.env.NEXT_PUBLIC_API_URL === "/"
+    ? ""
+    : process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 export class ApiError extends Error {
   constructor(

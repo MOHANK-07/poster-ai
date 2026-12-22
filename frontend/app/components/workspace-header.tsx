@@ -1,15 +1,14 @@
 "use client";
 import Link from "next/link";
 import { Menu, X, LogOut } from "lucide-react";
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { request } from "../[step]/api";
+import { useEffect, useState } from "react";
+import { leaveWorkspace, resetSession, watchSession } from "./session";
+import { ApiError, request } from "../[step]/api";
 import Avatar from "./avatar";
 import Identity from "./identity";
 import "../dashboard/dashboard.css";
 
 export function Logout() {
-  const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
   return (
@@ -21,11 +20,15 @@ export function Logout() {
           setPending(true);
           try {
             await request("logout", {});
-            router.replace("/login");
-          } catch {
-            setError(true);
-            setPending(false);
+          } catch (e) {
+            if (!(e instanceof ApiError && e.code === "invalid_session")) {
+              setError(true);
+              setPending(false);
+              return;
+            }
           }
+          resetSession(false);
+          leaveWorkspace();
         }}
       >
         <LogOut />
@@ -46,6 +49,24 @@ export default function WorkspaceHeader({
   dashboard?: string;
 }) {
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    let active = true;
+    const stop = watchSession(async () => {
+      if (!user) return;
+      try {
+        const current = await request("me");
+        if (active && current.username !== user) leaveWorkspace("/dashboard");
+      } catch (e) {
+        if (active && e instanceof ApiError && e.code === "invalid_session")
+          leaveWorkspace();
+      }
+    });
+    return () => {
+      active = false;
+      stop();
+    };
+  }, [user]);
+
   const items = [
     { label: "Workspace", href: "/posters/new", id: "create" },
     { label: "Dashboard", href: dashboard, id: "dashboard" },

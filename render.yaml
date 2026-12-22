@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: posterai
+    runtime: docker
+    region: oregon
+    plan: free
+    dockerfilePath: ./Dockerfile.render
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: posterai-preview
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+      - key: COOKIE_SECURE
+        value: "true"
+
+databases:
+  - name: posterai-preview
+    region: oregon
+    plan: free
+    databaseName: posterai
+    ipAllowList: []

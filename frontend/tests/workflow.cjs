@@ -23,7 +23,8 @@ async function test() {
     browser = await chromium.launch({
       executablePath: process.env.CHROMIUM_PATH,
     });
-    const page = await browser.newPage({ hasTouch: true });
+    const context = await browser.newContext({ hasTouch: true });
+    const page = await context.newPage();
     page.setDefaultTimeout(20000);
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.name));
@@ -91,7 +92,7 @@ async function test() {
     await page.fill("#otp", (await inbox.next()).value);
     await button("Verify email");
     await page.waitForURL("**/login");
-    await page.fill("#identifier", username);
+    await page.fill("#identifier", username + "@example.com");
     await page.fill("#password", password);
     await button("Sign in");
     await visible("Successful");
@@ -666,10 +667,139 @@ async function test() {
       await page.locator('input[name="' + name + '"]').fill(value);
     await button("Save Changes");
     await visible("Password updated. Other sessions have been signed out.");
-    page.once("dialog", (d) => d.accept());
-    await page.locator(".account-menu summary").click();
-    await button("Sign out");
+    // A's business and poster history must disappear in every open tab.
+    const base = "http://localhost:3015";
+    const business = await context.newPage();
+    const history = await context.newPage();
+    await business.goto(base + "/business");
+    await business
+      .getByText("Market Studio", { exact: true })
+      .first()
+      .waitFor();
+    await history.goto(base + "/dashboard#gallery");
+    await history.getByText("Poster history", { exact: true }).waitFor();
+    assert.equal(await history.locator(".gallery img").count(), 2);
+    await page.evaluate(() => {
+      sessionStorage.setItem("verify-email", "old@example.com");
+      sessionStorage.setItem("businessNotice", "old notice");
+      sessionStorage.setItem("test-preference", "keep");
+    });
+    async function logout() {
+      page.once("dialog", (d) => d.accept());
+      await page.locator(".account-menu summary").click();
+      await button("Sign out");
+      await page.waitForURL("**/login");
+      assert.equal(
+        (await page.request.get("http://localhost:8015/api/auth/me")).status(),
+        401,
+      );
+    }
+    async function login(email, pass) {
+      await page.fill("#identifier", email);
+      await page.fill("#password", pass);
+      await button("Sign in");
+      await visible("Successful");
+      assert.equal(
+        (
+          await (
+            await page.request.get("http://localhost:8015/api/auth/me")
+          ).json()
+        ).email,
+        email,
+      );
+    }
+    await logout();
+    for (const tab of [business, history]) {
+      await tab.waitForURL("**/login");
+      assert.doesNotMatch(
+        await tab.locator("body").innerText(),
+        /Market Studio|Announce opening/,
+      );
+    }
+    assert.deepEqual(
+      await page.evaluate(() =>
+        ["verify-email", "businessNotice", "test-preference"].map((k) =>
+          sessionStorage.getItem(k),
+        ),
+      ),
+      [null, null, "keep"],
+    );
+    const second = "other" + randomBytes(6).toString("hex");
+    const email = second + "@example.com";
+    await page.goto(base + "/register", { waitUntil: "networkidle" });
+    for (const [name, value] of Object.entries({
+      username: second,
+      email,
+      password,
+      confirm_password: password,
+    }))
+      await page.fill("#" + name, value);
+    await button("Create account");
+    await page.waitForURL("**/verify-email");
+    assert.equal(await page.inputValue("#email"), email);
+    await page.fill("#otp", (await inbox.next()).value);
+    await button("Verify email");
     await page.waitForURL("**/login");
+    await login(email, password);
+    await visible("No posters yet");
+    assert.deepEqual(await page.locator(".metrics strong").allTextContents(), [
+      "0",
+      "0",
+      "0",
+      "0",
+    ]);
+    await page.goto(base + "/business");
+    await visible("Add your first business");
+    await button("Add business");
+    await page.getByLabel("Company name").fill("Second Studio");
+    await page.getByLabel("Business category").selectOption("Retail");
+    await button("Save Changes");
+    await visible("Company information");
+    await page.goto(base + "/business");
+    await visible("Second Studio");
+    await page.reload();
+    await visible("Second Studio");
+    assert.equal(
+      await page.getByText("Market Studio", { exact: true }).count(),
+      0,
+    );
+    await page.goto(base + "/dashboard#gallery");
+    await visible("Poster history");
+    await visible("No posters yet");
+    await page.reload();
+    await visible("No posters yet");
+    assert.deepEqual(await page.locator(".metrics strong").allTextContents(), [
+      "0",
+      "0",
+      "0",
+      "1",
+    ]);
+    assert.equal(await page.locator(".gallery img").count(), 0);
+    await logout();
+    await login(username + "@example.com", newPass);
+    assert.deepEqual(await page.locator(".metrics strong").allTextContents(), [
+      "2",
+      "2",
+      "0",
+      "1",
+    ]);
+    assert.equal(await page.locator(".gallery img").count(), 2);
+    await page.goto(base + "/business");
+    await visible("Market Studio");
+    assert.equal(
+      await page.getByText("Second Studio", { exact: true }).count(),
+      0,
+    );
+    // A second login without logout replaces the already-open account too.
+    await history.goto(base + "/dashboard#gallery");
+    await history.getByText("Poster history", { exact: true }).waitFor();
+    await page.goto(base + "/login", { waitUntil: "networkidle" });
+    await login(email, password);
+    await history.getByText("No posters yet").waitFor();
+    assert.equal(await history.locator(".gallery img").count(), 0);
+    await logout();
+    await history.waitForURL("**/login");
+    console.log("Account switching and cross-tab isolation passed");
     assert.deepEqual(errors, []);
     console.log("Workflow browser test passed");
   } finally {

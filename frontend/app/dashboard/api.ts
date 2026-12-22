@@ -1,3 +1,4 @@
+import { leaveWorkspace } from "../components/session";
 import { apiOrigin, ApiError } from "../[step]/api";
 
 export type Row = { id: number; updated_at: string };
@@ -71,7 +72,10 @@ export async function apiRequest<T>(
   });
   if (response.status === 204) return undefined as T;
   const result = await response.json();
-  if (!response.ok) throw new ApiError(result.error.message, result.error.code);
+  if (!response.ok) {
+    if (result.error.code === "invalid_session") leaveWorkspace();
+    throw new ApiError(result.error.message, result.error.code);
+  }
   return result as T;
 }
 export async function details(id: number): Promise<Detail> {
