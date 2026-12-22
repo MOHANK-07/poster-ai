@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { ArrowUp, Plus, X, Sparkles, Download } from "lucide-react";
 import { useVisit, checkImage } from "../components/visit";
+import Creating from "./creating";
 import Voice from "./voice";
 import Ratio, { presets } from "./ratio";
 
@@ -33,10 +34,10 @@ export default function Wizard() {
     error,
     setError,
     lock,
-    busy,
-    setBusy,
+    generation,
+    setGeneration,
     url,
-    setPoster,
+    setUrl,
   } = useVisit();
   const upload = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState("");
@@ -54,7 +55,7 @@ export default function Wizard() {
     resize();
     window.addEventListener("resize", resize);
     return () => window.removeEventListener("resize", resize);
-  }, [instructions, busy, url]);
+  }, [instructions, generation, url]);
   useEffect(() => {
     if (!file) {
       setPreview("");
@@ -88,7 +89,13 @@ export default function Wizard() {
       );
       return;
     }
-    setBusy(true);
+    const controller = new AbortController();
+    const pending = { controller, started: Date.now() };
+    const signal = AbortSignal.any([
+      controller.signal,
+      AbortSignal.timeout(360000),
+    ]);
+    setGeneration({ ...pending, phase: "prepare" });
     lock.current = true;
     setError("");
 
@@ -100,11 +107,14 @@ export default function Wizard() {
       const base = (
         process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000"
       ).replace(/\/$/, "");
+      const reference = await encode(file);
+      signal.throwIfAborted();
+      setGeneration({ ...pending, phase: "request" });
       const response = await fetch(base + "/api/generate", {
         method: "POST",
         cache: "no-store",
         credentials: "omit",
-        signal: AbortSignal.timeout(360000),
+        signal,
         headers: { "Content-Type": "application/json", "X-PosterAI": "1" },
         body: JSON.stringify({
           instructions,
@@ -112,7 +122,7 @@ export default function Wizard() {
           width,
           height,
           business,
-          reference: await encode(file),
+          reference,
         }),
       });
       if (!response.ok) {
@@ -122,32 +132,41 @@ export default function Wizard() {
         );
         return;
       }
+      setGeneration({ ...pending, phase: "receive" });
       const png = await response.blob();
       if (!png.size || png.type !== "image/png") {
         setError("No PNG returned. Please try again later.");
         return;
       }
-      setPoster(png);
+      const src = URL.createObjectURL(png);
+      try {
+        const image = new Image();
+        image.src = src;
+        await image.decode();
+        signal.throwIfAborted();
+        setUrl(src);
+      } catch {
+        URL.revokeObjectURL(src);
+        signal.throwIfAborted();
+        setError("The returned PNG could not be opened. Please try again.");
+      }
     } catch {
       setError(
-        "Could not complete generation. Check your connection and try again later.",
+        controller.signal.aborted
+          ? "Stopped waiting. The server may still finish this request."
+          : signal.aborted
+            ? "Generation timed out. Please try again later."
+            : "Could not complete generation. Check your connection and try again later.",
       );
     } finally {
       lock.current = false;
-      setBusy(false);
+      setGeneration(undefined);
     }
   }
-  if (busy)
-    return (
-      <div className="poster-message" role="status">
-        <Sparkles />
-        <h1>Creating your poster…</h1>
-        <p>Keep this tab open until the preview is ready.</p>
-      </div>
-    );
+  if (generation) return <Creating />;
   if (url)
     return (
-      <div className="desk stack">
+      <div className="desk stack poster-ready">
         <h1>Your poster is ready</h1>
         <img
           style={{
@@ -156,6 +175,8 @@ export default function Wizard() {
             margin: "auto",
             objectFit: "contain",
           }}
+          width={width}
+          height={height}
           alt="Generated poster"
           src={url}
         />
@@ -168,7 +189,7 @@ export default function Wizard() {
             <Download size={18} />
             Download PNG
           </a>
-          <button onClick={() => setPoster(undefined)}>Back to brief</button>
+          <button onClick={() => setUrl("")}>Back to brief</button>
         </div>
       </div>
     );

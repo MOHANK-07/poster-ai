@@ -29,20 +29,18 @@ function useStateForVisit() {
   const [preset, setPreset] = useState(1);
   const [width, setWidth] = useState(1080);
   const [height, setHeight] = useState(1350);
-  const [busy, setBusy] = useState(false);
+  // Retain a single pending request across in-app navigation.
+  const [generation, setGeneration] = useState<{
+    phase: "prepare" | "request" | "receive";
+    started: number;
+    controller: AbortController;
+  }>();
   const lock = useRef(false);
   const [error, setError] = useState("");
-  const [poster, setPoster] = useState<Blob>();
   const [url, setUrl] = useState("");
   useEffect(() => {
-    if (!poster) {
-      setUrl("");
-      return;
-    }
-    const src = URL.createObjectURL(poster);
-    setUrl(src);
-    return () => URL.revokeObjectURL(src);
-  }, [poster]);
+    if (url) return () => URL.revokeObjectURL(url);
+  }, [url]);
   return {
     businesses,
     setBusinesses,
@@ -58,13 +56,13 @@ function useStateForVisit() {
     setWidth,
     height,
     setHeight,
-    busy,
-    setBusy,
+    generation,
+    setGeneration,
     lock,
     error,
     setError,
     url,
-    setPoster,
+    setUrl,
   };
 }
 const Context = createContext<ReturnType<typeof useStateForVisit> | null>(null);

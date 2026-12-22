@@ -362,6 +362,7 @@
   }
 }
 .poster .generating {
+  grid-template-columns: minmax(0, 1fr);
   min-height: min(68dvh, 700px);
   text-align: center;
   display: grid;
@@ -372,10 +373,10 @@
   isolation: isolate;
   position: relative;
   background: radial-gradient(
-    ellipse at var(--focus, 40%) 42%,
-    #573ca6,
-    #191941 46%,
-    #0b0c18 83%
+    ellipse at 50% 38%,
+    #392577,
+    #17142e 46%,
+    #0b0a12 83%
   );
 }
 .generating:before {
@@ -385,20 +386,76 @@
   z-index: -1;
   background: radial-gradient(#ffffff29 0.7px, transparent 1px) 0 0/23px 23px;
 }
-.generating[data-variant="1"] {
-  --focus: 68%;
-  --speed: 8s;
+.generating::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: radial-gradient(ellipse at 46% 36%, #8969ff55, transparent 45%);
+  animation: aurora 7s ease-in-out infinite alternate;
 }
-.generating[data-variant="2"] {
-  --focus: 52%;
-  --speed: 5s;
+@keyframes aurora {
+  from {
+    transform: translateX(-12%);
+  }
+  to {
+    transform: translateX(18%);
+  }
+}
+.poster-outline {
+  display: grid;
+  place-items: center;
+  height: min(82px, 43%);
+  border: 1px solid #e6dcffac;
+  border-radius: 10px;
+  color: #fff;
+  background: linear-gradient(145deg, #d6baff66, #38136f55);
+  box-shadow:
+    0 0 38px #c2a6ff55,
+    inset 0 1px #fff6;
+}
+.generation-meter {
+  overflow: hidden;
+  width: min(210px, 72%);
+  height: 3px;
+  background: #c6a0ff29;
+  border-radius: 10px;
+  margin: 12px 0;
+}
+.generation-meter span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, #cfb1ff, transparent);
+  animation: shimmer 2.6s ease-in-out infinite alternate;
+}
+@keyframes shimmer {
+  from {
+    transform: translateX(-66%);
+  }
+  to {
+    transform: translateX(66%);
+  }
+}
+.generation-time {
+  font-variant-numeric: tabular-nums;
+  color: #d7cce8;
+}
+.workspace .generating button {
+  margin-top: 16px;
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+.workspace .generating button:hover {
+  color: var(--ink);
+  background: var(--wash);
 }
 .wave {
   display: grid;
   place-items: center;
   position: relative;
-  height: 225px;
-  width: 225px;
+  width: min(225px, 52vw, 32svh);
+  aspect-ratio: 1;
   margin-bottom: 28px;
 }
 .wave i {
@@ -416,14 +473,21 @@
   }
 }
 .generating p[role="status"] {
-  color: white;
-  margin: 10px 0;
+  color: #ded5ee;
+  margin: 0;
+  min-height: 3em;
+  text-wrap: balance;
+  max-width: 35ch;
+  font-size: 15px;
+  line-height: 1.5;
 }
 .result-actions {
   justify-content: center;
   gap: 10px;
   flex-wrap: wrap;
 }
+.poster-ready,
+.generating,
 .finished img {
   animation: reveal 0.35s ease-out;
 }
@@ -469,17 +533,20 @@
   .workspace .composer textarea {
     min-height: 145px;
   }
-  .wave {
-    width: 180px;
-    height: 180px;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .wave i,
+  .generating,
+  .generating::after,
+  .generation-meter span,
+  .poster-ready,
   .demos div,
   .finished img {
     animation: none;
   }
+}
+.poster .body:has(.generating) {
+  padding-block: 24px;
 }
 .poster .body:has(.generating) .generating {
   min-height: calc(100svh - 160px);
