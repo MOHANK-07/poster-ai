@@ -1,5 +1,7 @@
 # PosterAI
 
+[Open the live Render preview](https://posterai-lnqm.onrender.com)
+
 PosterAI includes a [service status page](http://localhost:3000), [registration](http://localhost:3000/register), [login](http://localhost:3000/login) and [password recovery](http://localhost:3000/forgot-password). Next.js checks service health on the server. Authentication forms call FastAPI directly with credentialed browser requests. PostgreSQL holds account, challenge, rate limit and session data. Alembic manages the schema.
 
 ## Agent workflow
