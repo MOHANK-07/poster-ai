@@ -4,6 +4,15 @@
 
 PosterAI creates promotional PNGs from a typed or dictated brief. Open Workspace directly, optionally add and select a business, choose a format and reference image, then generate and download. Refreshing or closing the tab clears the brief, businesses and preview. Dashboard intentionally contains no history.
 
+## System Architecture
+
+![PosterAI architecture showing conditional vision analysis, model fallbacks, and direct PNG delivery](docs/images/posterai-architecture-linkedin.png)
+
+- **AI Agent Workflow** follows the brief through LangGraph, showing when a reference image adds a vision step and how Pillow prepares the poster.
+- **Backend Architecture** traces a request from Next.js through FastAPI and the AI providers to a temporary PNG preview or a safe error message.
+
+[Edit the SVG diagram](docs/images/posterai-architecture-linkedin.svg)
+
 ## PosterAI – AI Agent Workflow
 
 ```mermaid

@@ -1,0 +1,198 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350" width="2160" height="2700" font-family="Lato, Arial, sans-serif">
+<title>PosterAI – AI-Powered Poster Generation Architecture</title>
+<desc>Conditional LangGraph workflow and stateless FastAPI request lifecycle, including model fallbacks and direct PNG delivery.</desc>
+<defs>
+<linearGradient id="bg" x2="0.4" y2="1"><stop stop-color="#151021"/><stop offset=".56" stop-color="#0c0b12"/><stop offset="1" stop-color="#110e19"/></linearGradient>
+<radialGradient id="glow"><stop stop-color="#813bff" stop-opacity=".37"/><stop offset="1" stop-color="#6a20d2" stop-opacity="0"/></radialGradient>
+<linearGradient id="paper" x1="0" y1="1" x2=".8" y2="0"><stop stop-color="#391689"/><stop offset=".54" stop-color="#9046ff"/><stop offset="1" stop-color="#d0a9ff"/></linearGradient>
+<linearGradient id="model" x2="1" y2=".75"><stop stop-color="#35264c"/><stop offset="1" stop-color="#1b162a"/></linearGradient>
+<linearGradient id="process" x2="1" y2=".75"><stop stop-color="#193430"/><stop offset="1" stop-color="#131e24"/></linearGradient>
+<pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.25" fill="#dbc1ff" opacity=".31"/></pattern>
+<clipPath id="sheet"><rect x="-65" y="-82" width="130" height="164" rx="12"/></clipPath>
+</defs>
+<rect x="0" y="0" width="1080" height="1350" rx="0" fill="url(#bg)" stroke="none" stroke-width="1.5"/>
+<g id="title">
+<ellipse cx="900" cy="106" rx="355" ry="265" fill="url(#glow)"/>
+<rect x="775" y="12" width="290" height="215" rx="0" fill="url(#dots)" stroke="none" stroke-width="1.5"/>
+<g transform="translate(915 114)">
+<g transform="translate(-14 4) rotate(-13)">
+<rect x="-65" y="-82" width="130" height="164" rx="12" fill="#291a46" stroke="#c8a5ff" stroke-width="2"/>
+</g>
+<g transform="translate(0 2) rotate(-1)">
+<rect x="-65" y="-82" width="130" height="164" rx="12" fill="#422977" stroke="#c8a5ff" stroke-width="2"/>
+</g>
+<g transform="translate(14 0) rotate(11)">
+<rect x="-65" y="-82" width="130" height="164" rx="12" fill="url(#paper)" stroke="#c8a5ff" stroke-width="2"/>
+<g clip-path="url(#sheet)">
+<path d="M-80 33 C-18 99 13 -53 85 -23" fill="none" stroke="#ffffff66" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<path d="M-80 37 C-18 103 13 -47 85 -18" fill="none" stroke="#ffffff66" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<path d="M-80 41 C-18 107 13 -41 85 -13" fill="none" stroke="#ffffff66" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<path d="M-80 45 C-18 111 13 -35 85 -8" fill="none" stroke="#ffffff66" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<path d="M-80 49 C-18 115 13 -29 85 -3" fill="none" stroke="#ffffff66" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<path d="M-80 53 C-18 119 13 -23 85 2" fill="none" stroke="#ffffff66" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<path d="M-80 57 C-18 123 13 -17 85 7" fill="none" stroke="#ffffff66" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<path d="M-80 61 C-18 127 13 -11 85 12" fill="none" stroke="#ffffff66" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<path d="M-80 65 C-18 131 13 -5 85 17" fill="none" stroke="#ffffff66" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<path d="M-80 69 C-18 135 13 1 85 22" fill="none" stroke="#ffffff66" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<path d="M-80 73 C-18 139 13 7 85 27" fill="none" stroke="#ffffff66" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<path d="M-80 77 C-18 143 13 13 85 32" fill="none" stroke="#ffffff66" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<path d="M-80 81 C-18 147 13 19 85 37" fill="none" stroke="#ffffff66" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<path d="M-80 85 C-18 151 13 25 85 42" fill="none" stroke="#ffffff66" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<path d="M-80 89 C-18 155 13 31 85 47" fill="none" stroke="#ffffff66" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<path d="M-80 93 C-18 159 13 37 85 52" fill="none" stroke="#ffffff66" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<path d="M-80 97 C-18 163 13 43 85 57" fill="none" stroke="#ffffff66" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<path d="M-80 101 C-18 167 13 49 85 62" fill="none" stroke="#ffffff66" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<path d="M-80 105 C-18 171 13 55 85 67" fill="none" stroke="#ffffff66" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+</g>
+<path d="M-13 -62 Q-8 -24 27 -19 Q-8 -14 -13 23 Q-18 -14 -53 -19 Q-18 -24 -13 -62Z" fill="white"/><path d="M32 -63 Q34 -50 47 -48 Q34 -46 32 -33 Q30 -46 17 -48 Q30 -50 32 -63Z" fill="#3c196b"/>
+</g>
+</g>
+<text x="48" y="77" font-size="58" font-weight="900" fill="#c6a0ff" text-anchor="start" letter-spacing="-1.7">PosterAI – AI-Powered</text>
+<text x="48" y="136" font-size="50" font-weight="900" fill="#faf8ff" text-anchor="start" letter-spacing="-1.5">Poster Generation Architecture</text>
+<text x="50" y="179" font-size="27" font-weight="500" fill="#dbd6e8" text-anchor="start" letter-spacing="0">From natural language instructions to professionally</text>
+<text x="50" y="212" font-size="27" font-weight="500" fill="#dbd6e8" text-anchor="start" letter-spacing="0">generated promotional posters.</text>
+</g>
+<g id="agent-workflow">
+<rect x="48" y="254" width="51" height="42" rx="12" fill="#372450" stroke="none" stroke-width="1.5"/>
+<text x="73.5" y="284" font-size="23" font-weight="900" fill="#c6a0ff" text-anchor="middle" letter-spacing="0">01</text>
+<text x="116" y="286" font-size="36" font-weight="900" fill="#faf8ff" text-anchor="start" letter-spacing="-0.6">AI Agent Workflow</text>
+<text x="1030" y="285" font-size="20" font-weight="800" fill="#c6a0ff" text-anchor="end" letter-spacing="1.8">LANGGRAPH</text>
+<rect x="48" y="314" width="984" height="66" rx="17" fill="#211c2d" stroke="#473957" stroke-width="1.5"/>
+<g transform="translate(69 332) scale(1.25)">
+<path d="M3 4H21Q23 4 23 6V16Q23 18 21 18H10L5 22V18H3Q1 18 1 16V6Q1 4 3 4ZM6 9H18M6 13H14" fill="none" stroke="#c6a0ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+</g>
+<text x="113" y="355" font-size="26" font-weight="800" fill="#faf8ff" text-anchor="start" letter-spacing="0">User brief</text>
+<text x="253" y="355" font-size="25" font-weight="500" fill="#dbd6e8" text-anchor="start" letter-spacing="0">Instructions, format and optional business details</text>
+<path d="M186 381 L186 408" fill="none" stroke="#a988e5" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<path transform="translate(186 414) rotate(90)" d="M-12 -6 L0 0 L-12 6Z" fill="#a988e5"/>
+<rect x="48" y="416" width="278" height="124" rx="19" fill="url(#model)" stroke="#73509e" stroke-width="1.5"/>
+<g transform="translate(65.5 433.5) scale(1.2083333333333333)">
+<path d="M12 1L23 12L12 23L1 12ZM9.8 9A2.3 2.3 0 1 1 13.2 11.2Q12 12 12 13M12 16v.25" fill="none" stroke="#c6a0ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+</g>
+<text x="105" y="456" font-size="24" font-weight="800" fill="#c6a0ff" text-anchor="start" letter-spacing="0">reference</text>
+<text x="187" y="495" font-size="25" font-weight="800" fill="#faf8ff" text-anchor="middle" letter-spacing="0">Reference image?</text>
+<text x="187" y="525" font-size="22" font-weight="500" fill="#dbd6e8" text-anchor="middle" letter-spacing="0">Choose the route</text>
+<rect x="401" y="416" width="278" height="124" rx="19" fill="url(#model)" stroke="#73509e" stroke-width="1.5"/>
+<g transform="translate(418.5 433.5) scale(1.2083333333333333)">
+<path d="M1 12Q12 -5 23 12Q12 29 1 12ZM16 12A4 4 0 1 1 8 12A4 4 0 1 1 16 12Z" fill="none" stroke="#c6a0ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+</g>
+<text x="458" y="456" font-size="24" font-weight="800" fill="#c6a0ff" text-anchor="start" letter-spacing="0">vision</text>
+<text x="540" y="495" font-size="25" font-weight="800" fill="#faf8ff" text-anchor="middle" letter-spacing="0">Qwen3.8-27B</text>
+<text x="540" y="525" font-size="22" font-weight="500" fill="#dbd6e8" text-anchor="middle" letter-spacing="0">Extract visual notes</text>
+<rect x="754" y="416" width="278" height="124" rx="19" fill="url(#model)" stroke="#73509e" stroke-width="1.5"/>
+<g transform="translate(771.5 433.5) scale(1.2083333333333333)">
+<path d="M2 19L15 6L19 10L6 23ZM11 10L15 14M5 2V8M2 5H8M20 14V20M17 17H23M20 1V5M18 3H22" fill="none" stroke="#c6a0ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+</g>
+<text x="811" y="456" font-size="24" font-weight="800" fill="#c6a0ff" text-anchor="start" letter-spacing="0">prompt</text>
+<text x="893" y="495" font-size="25" font-weight="800" fill="#faf8ff" text-anchor="middle" letter-spacing="0">GPT-OSS-120B</text>
+<text x="893" y="525" font-size="22" font-weight="500" fill="#dbd6e8" text-anchor="middle" letter-spacing="0">Build the image prompt</text>
+<path d="M327 485 L393 485" fill="none" stroke="#a988e5" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<path transform="translate(399 485) rotate(0)" d="M-12 -6 L0 0 L-12 6Z" fill="#a988e5"/>
+<text x="362" y="471" font-size="21" font-weight="800" fill="#c6a0ff" text-anchor="middle" letter-spacing="0">Yes</text>
+<path d="M680 485 L746 485" fill="none" stroke="#a988e5" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<path transform="translate(752 485) rotate(0)" d="M-12 -6 L0 0 L-12 6Z" fill="#a988e5"/>
+<text x="717" y="471" font-size="19" font-weight="800" fill="#c6a0ff" text-anchor="middle" letter-spacing="0">Notes</text>
+<path d="M187 541V564Q187 577 201 577H827Q841 577 841 563V548" fill="none" stroke="#a988e5" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<path transform="translate(841 541) rotate(-90)" d="M-12 -6 L0 0 L-12 6Z" fill="#a988e5"/>
+<rect x="386" y="557" width="242" height="38" rx="12" fill="#120e1b" stroke="none" stroke-width="1.5"/>
+<text x="507" y="584" font-size="23" font-weight="800" fill="#c6a0ff" text-anchor="middle" letter-spacing="0">No · skip vision</text>
+<path d="M947 541 L947 602" fill="none" stroke="#a988e5" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<path transform="translate(947 608) rotate(90)" d="M-12 -6 L0 0 L-12 6Z" fill="#a988e5"/>
+<rect x="754" y="610" width="278" height="124" rx="19" fill="url(#model)" stroke="#73509e" stroke-width="1.5"/>
+<g transform="translate(771.5 627.5) scale(1.2083333333333333)">
+<path d="M3 3H21V21H3ZM3 18L10 11L15 16L18 13L21 16M18 8A2 2 0 1 1 14 8A2 2 0 1 1 18 8Z" fill="none" stroke="#c6a0ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+</g>
+<text x="811" y="650" font-size="24" font-weight="800" fill="#c6a0ff" text-anchor="start" letter-spacing="0">image</text>
+<text x="893" y="689" font-size="25" font-weight="800" fill="#faf8ff" text-anchor="middle" letter-spacing="0">FLUX.2 Klein 9B</text>
+<text x="893" y="719" font-size="22" font-weight="500" fill="#dbd6e8" text-anchor="middle" letter-spacing="0">Generate artwork</text>
+<rect x="401" y="610" width="278" height="124" rx="19" fill="url(#process)" stroke="#417e74" stroke-width="1.5"/>
+<g transform="translate(418.5 627.5) scale(1.2083333333333333)">
+<path d="M1 7L12 1L23 7L12 13ZM2 12L12 18L22 12M2 17L12 23L22 17" fill="none" stroke="#81edcf" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+</g>
+<text x="458" y="650" font-size="24" font-weight="800" fill="#81edcf" text-anchor="start" letter-spacing="0">Pillow</text>
+<text x="540" y="689" font-size="25" font-weight="800" fill="#faf8ff" text-anchor="middle" letter-spacing="0">Fit the canvas</text>
+<text x="540" y="719" font-size="22" font-weight="500" fill="#dbd6e8" text-anchor="middle" letter-spacing="0">Apply logo if supplied</text>
+<rect x="48" y="610" width="278" height="124" rx="19" fill="url(#process)" stroke="#417e74" stroke-width="1.5"/>
+<g transform="translate(65.5 627.5) scale(1.2083333333333333)">
+<path d="M12 1V16M6 10L12 16L18 10M2 16V22H22V16" fill="none" stroke="#81edcf" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+</g>
+<text x="105" y="650" font-size="24" font-weight="800" fill="#81edcf" text-anchor="start" letter-spacing="0">Result</text>
+<text x="187" y="689" font-size="25" font-weight="800" fill="#faf8ff" text-anchor="middle" letter-spacing="0">PNG on success</text>
+<text x="187" y="719" font-size="22" font-weight="500" fill="#dbd6e8" text-anchor="middle" letter-spacing="0">Safe message on error</text>
+<path d="M753 672 L687 672" fill="none" stroke="#81edcf" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<path transform="translate(681 672) rotate(180)" d="M-12 -6 L0 0 L-12 6Z" fill="#81edcf"/>
+<path d="M400 672 L334 672" fill="none" stroke="#81edcf" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<path transform="translate(328 672) rotate(180)" d="M-12 -6 L0 0 L-12 6Z" fill="#81edcf"/>
+</g>
+<path d="M48 759H1032" fill="none" stroke="#393245" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<g id="backend">
+<g transform="translate(0 -15)">
+<rect x="48" y="791" width="51" height="42" rx="12" fill="#372450" stroke="none" stroke-width="1.5"/>
+<text x="73.5" y="821" font-size="23" font-weight="900" fill="#c6a0ff" text-anchor="middle" letter-spacing="0">02</text>
+<text x="116" y="823" font-size="36" font-weight="900" fill="#faf8ff" text-anchor="start" letter-spacing="-0.6">Backend Architecture</text>
+<text x="1030" y="822" font-size="20" font-weight="800" fill="#c6a0ff" text-anchor="end" letter-spacing="1.8">STATELESS API</text>
+<rect x="48" y="854" width="453" height="92" rx="16" fill="#1d1926" stroke="#433950" stroke-width="1.5"/>
+<g transform="translate(69 884) scale(1.3333333333333333)">
+<path d="M2 3H22V21H2ZM2 9H22M6 6H6.2M10 6H10.2" fill="none" stroke="#c6a0ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+</g>
+<text x="116" y="891" font-size="26" font-weight="800" fill="#faf8ff" text-anchor="start" letter-spacing="0">Next.js</text>
+<text x="116" y="924" font-size="22.5" font-weight="500" fill="#dbd6e8" text-anchor="start" letter-spacing="0">Send brief and optional images</text>
+<rect x="48" y="970" width="453" height="92" rx="16" fill="#1d1926" stroke="#433950" stroke-width="1.5"/>
+<g transform="translate(69 1000) scale(1.3333333333333333)">
+<path d="M2 4H22V11H2ZM2 14H22V21H2ZM6 7.5H8M6 17.5H8" fill="none" stroke="#c6a0ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+</g>
+<text x="116" y="1007" font-size="26" font-weight="800" fill="#faf8ff" text-anchor="start" letter-spacing="0">FastAPI  ·  POST /api/generate</text>
+<text x="116" y="1040" font-size="22.5" font-weight="500" fill="#dbd6e8" text-anchor="start" letter-spacing="0">Validate inputs, limits and origin</text>
+<rect x="48" y="1086" width="453" height="92" rx="16" fill="#1d1926" stroke="#433950" stroke-width="1.5"/>
+<g transform="translate(69 1116) scale(1.3333333333333333)">
+<path d="M4 5H16M5 8V15Q5 19 9 19H16M19 8V16 M2 2H8V8H2Z M16 2H22V8H16Z M16 16H22V22H16Z" fill="none" stroke="#c6a0ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+</g>
+<text x="116" y="1123" font-size="26" font-weight="800" fill="#faf8ff" text-anchor="start" letter-spacing="0">Invoke LangGraph</text>
+<text x="116" y="1156" font-size="22.5" font-weight="500" fill="#dbd6e8" text-anchor="start" letter-spacing="0">Pillow formats the artwork as PNG</text>
+<path d="M275 947 L275 962" fill="none" stroke="#a988e5" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<path transform="translate(275 968) rotate(90)" d="M-12 -6 L0 0 L-12 6Z" fill="#a988e5"/>
+<path d="M275 1063 L275 1078" fill="none" stroke="#a988e5" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<path transform="translate(275 1084) rotate(90)" d="M-12 -6 L0 0 L-12 6Z" fill="#a988e5"/>
+<rect x="560" y="854" width="472" height="324" rx="18" fill="#1f192b" stroke="#67488b" stroke-width="1.5"/>
+<text x="585" y="894" font-size="28" font-weight="900" fill="#faf8ff" text-anchor="start" letter-spacing="0">Cloudflare Workers AI</text>
+<text x="585" y="928" font-size="22" font-weight="500" fill="#dbd6e8" text-anchor="start" letter-spacing="0">Vision, text and image models</text>
+<path d="M585 950H1007" fill="none" stroke="#4f415f" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<g transform="translate(586 969) scale(1.0833333333333333)">
+<path d="M4 3V16Q4 20 8 20H19M14 15L19 20L14 25M4 9H19M14 4L19 9L14 14" fill="none" stroke="#c6a0ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+</g>
+<text x="625" y="990" font-size="25" font-weight="800" fill="#c6a0ff" text-anchor="start" letter-spacing="0">Optional fallback</text>
+<text x="585" y="1031" font-size="23" font-weight="700" fill="#faf8ff" text-anchor="start" letter-spacing="0">Vision or text</text>
+<path d="M750 1023 L801 1023" fill="none" stroke="#c6a0ff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 6"/>
+<path transform="translate(807 1023) rotate(0)" d="M-12 -6 L0 0 L-12 6Z" fill="#c6a0ff"/>
+<text x="821" y="1031" font-size="23" font-weight="700" fill="#faf8ff" text-anchor="start" letter-spacing="0">Cerebras</text>
+<text x="585" y="1075" font-size="23" font-weight="700" fill="#faf8ff" text-anchor="start" letter-spacing="0">Artwork</text>
+<path d="M700 1067 L750 1067" fill="none" stroke="#c6a0ff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 6"/>
+<path transform="translate(756 1067) rotate(0)" d="M-12 -6 L0 0 L-12 6Z" fill="#c6a0ff"/>
+<text x="770" y="1075" font-size="21.5" font-weight="700" fill="#faf8ff" text-anchor="start" letter-spacing="0">Cloudflare account 2</text>
+<text x="585" y="1121" font-size="22" font-weight="500" fill="#dbd6e8" text-anchor="start" letter-spacing="0">One fallback per eligible failure.</text>
+<text x="585" y="1153" font-size="22" font-weight="500" fill="#dbd6e8" text-anchor="start" letter-spacing="0">No fallback for daily image quotas.</text>
+<path d="M502 1115 L552 1115" fill="none" stroke="#a988e5" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<path transform="translate(558 1115) rotate(0)" d="M-12 -6 L0 0 L-12 6Z" fill="#a988e5"/>
+<path d="M559 1149 L509 1149" fill="none" stroke="#81edcf" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<path transform="translate(503 1149) rotate(180)" d="M-12 -6 L0 0 L-12 6Z" fill="#81edcf"/>
+<path d="M274 1179 L274 1194" fill="none" stroke="#81edcf" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+<path transform="translate(274 1200) rotate(90)" d="M-12 -6 L0 0 L-12 6Z" fill="#81edcf"/>
+<path d="M455 1179 V1184 Q455 1191 463 1191 H623 Q631 1191 631 1195" fill="none" stroke="#ffadb7" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 5"/>
+<path transform="translate(631 1201) rotate(90)" d="M-12 -6 L0 0 L-12 6Z" fill="#ffadb7"/>
+<rect x="48" y="1202" width="502" height="66" rx="16" fill="#132824" stroke="#31574e" stroke-width="1.5"/>
+<rect x="563" y="1202" width="469" height="66" rx="16" fill="#2a1923" stroke="#653446" stroke-width="1.5"/>
+<g transform="translate(69 1220) scale(1.25)">
+<path d="M12 1V16M6 10L12 16L18 10M2 16V22H22V16" fill="none" stroke="#81edcf" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+</g>
+<text x="113" y="1243" font-size="25" font-weight="900" fill="#81edcf" text-anchor="start" letter-spacing="0">PNG</text>
+<text x="185" y="1243" font-size="23.5" font-weight="700" fill="#faf8ff" text-anchor="start" letter-spacing="0">Preview and direct download</text>
+<g transform="translate(590.5 1220.5) scale(1.0416666666666667)">
+<path d="M12 2L23 21H1ZM12 9V14M12 17.5V18" fill="none" stroke="#ffadb7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="none"/>
+</g>
+<text x="626" y="1243" font-size="23" font-weight="800" fill="#ffadb7" text-anchor="start" letter-spacing="0">Failure</text>
+<text x="718" y="1243" font-size="23" font-weight="700" fill="#faf8ff" text-anchor="start" letter-spacing="0">Sanitized JSON error</text>
+<text x="540" y="1302" font-size="24" font-weight="600" fill="#dbd6e8" text-anchor="middle" letter-spacing="0">No login, database or history. The latest PNG lives only in tab memory.</text>
+<text x="540" y="1335" font-size="22" font-weight="700" fill="#c6a0ff" text-anchor="middle" letter-spacing="0">Built with Python · FastAPI · LangGraph · Next.js · AI Models · Pillow</text>
+</g>
+</g>
+</svg>
