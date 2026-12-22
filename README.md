@@ -2,6 +2,16 @@
 
 PosterAI creates promotional PNGs from a typed or dictated brief. Open Workspace directly, optionally add and select a business, choose a format and reference image, then generate and download. Refreshing or closing the tab clears the brief, businesses and preview. Dashboard intentionally contains no history.
 
+## Website preview
+
+**Workspace** — Describe the poster, choose an aspect ratio and optionally add business details or a reference image.
+
+![PosterAI workspace with the poster brief, voice input and format controls](docs/images/workspace.png)
+
+**Poster generation** — Follow progress with the selected dimensions and elapsed time.
+
+![PosterPilot creating a poster with a progress indicator](docs/images/generation.png)
+
 ## System Architecture
 
 ```mermaid
