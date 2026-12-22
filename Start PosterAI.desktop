@@ -2,7 +2,7 @@
 Type=Application
 Name=Start PosterAI
 Comment=Start FastAPI and Next.js
-Exec="/home/mohan-kannan/Projects/poster-ai/start-posterai.sh"
+Exec=sh -c "cd \\"\\$(dirname \\"\\$1\\")\\" && exec ./start-posterai.sh" posterai %k
 Terminal=true
 Icon=applications-development
 Categories=Development;

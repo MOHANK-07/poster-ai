@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2160" height="2700" viewBox="0 0 1040 1300" font-family="Liberation Sans, Arial, sans-serif" font-weight="700" text-anchor="middle">
+<title>Poster generation workflow</title>
+<rect x="0" y="0" width="1040" height="1300" fill="#181818"/>
+<g id="workflow" transform="translate(-6 25)">
+<g fill="none" stroke="#929292" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+<path d="M334 136V200 M328 194l6 6 6-6"/>
+<path d="M270 336V532 M264 526l6 6 6-6"/>
+<path d="M398 336V362Q398 376 412 376H607Q621 376 621 390V694Q621 708 607 708H548Q534 708 534 722V736 M528 730l6 6 6-6"/>
+<path d="M346 668V694Q346 708 360 708H398Q412 708 412 722V736 M406 730l6 6 6-6"/>
+<path d="M412 868V932 M406 926l6 6 6-6"/>
+<path d="M412 1068V1132 M406 1126l6 6 6-6"/>
+</g>
+<g transform="translate(184 16)">
+  <rect width="300" height="120" rx="32" fill="#03294a" stroke="#263e53" stroke-width="2"/>
+  <text x="150" y="70" font-size="28" fill="#97cfff">User prompt</text>
+</g>
+<g transform="translate(142 216)">
+  <rect width="385" height="120" rx="32" fill="#00101e" stroke="#174466" stroke-width="2" stroke-dasharray="4 4"/>
+  <text x="192.5" y="70" font-size="28" fill="#97cfff">Reference image?</text>
+</g>
+<g transform="translate(224 416)">
+  <rect width="92" height="52" rx="26" fill="#00101e" stroke="#174466" stroke-width="2"/>
+  <text x="46" y="36" font-size="26" fill="#97cfff">Yes</text>
+</g>
+<g transform="translate(579 582)">
+  <rect width="82" height="52" rx="26" fill="#00101e" stroke="#174466" stroke-width="2"/>
+  <text x="41" y="36" font-size="26" fill="#97cfff">No</text>
+</g>
+<g transform="translate(42 548)">
+  <rect width="457" height="120" rx="32" fill="#03294a" stroke="#263e53" stroke-width="2"/>
+  <text x="228.5" y="70" font-size="28" fill="#97cfff">Vision model</text>
+</g>
+<g transform="translate(168 748)">
+  <rect width="489" height="120" rx="32" fill="#03294a" stroke="#263e53" stroke-width="2"/>
+  <text x="244.5" y="70" font-size="28" fill="#97cfff">Text model</text>
+</g>
+<g transform="translate(162 948)">
+  <rect width="506" height="120" rx="32" fill="#03294a" stroke="#263e53" stroke-width="2"/>
+  <text x="253" y="70" font-size="28" fill="#97cfff">Image model</text>
+</g>
+<g transform="translate(136 1148)">
+  <rect width="517" height="120" rx="32" fill="#03294a" stroke="#263e53" stroke-width="2"/>
+  <text x="258.5" y="70" font-size="28" fill="#97cfff">Final poster</text>
+</g>
+</g>
+<g id="models" fill="#97cfff" font-size="35" text-anchor="start">
+  <text x="704" y="924" font-size="27" fill="#cad5df">Text model</text>
+  <text x="704" y="968">GPT-OSS 120B</text>
+  <text x="704" y="1044" font-size="27" fill="#cad5df">Vision model</text>
+  <text x="704" y="1088">Qwen3.8-27B</text>
+  <text x="704" y="1164" font-size="27" fill="#cad5df">Image model</text>
+  <text x="704" y="1208">FLUX.2 Klein 9B</text>
+</g>
+</svg>
