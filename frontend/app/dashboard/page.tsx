@@ -1,4 +1,4 @@
-import Link from "next/link";
+import RecentPoster from "../components/recent-poster";
 import WorkspaceHeader from "../components/workspace-header";
 export const metadata = { title: "Dashboard · PosterAI" };
 export default function Dashboard() {
@@ -8,11 +8,7 @@ export default function Dashboard() {
       <div className="wrap body narrow">
         <section className="stack">
           <h1>Dashboard</h1>
-          <p>
-            Your dashboard is empty. Create and download posters from the
-            Workspace. Posters are not saved after your session.
-          </p>
-          <Link href="/">Open Workspace →</Link>
+          <RecentPoster dashboard />
         </section>
       </div>
     </main>

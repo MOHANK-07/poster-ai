@@ -52,9 +52,6 @@ export default function Creating() {
         {width} × {height} px · {Math.floor(elapsed / 60)}:
         {String(elapsed % 60).padStart(2, "0")} elapsed
       </small>
-      <button type="button" onClick={() => generation.controller.abort()}>
-        Stop waiting
-      </button>
     </section>
   );
 }

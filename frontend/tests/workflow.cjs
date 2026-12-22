@@ -60,6 +60,11 @@ async function test() {
     const preview = page.getByAltText("Generated poster");
     await preview.waitFor();
     assert.deepEqual(sent[0].business, { name: "Bakery" });
+    assert(
+      await page
+        .getByRole("link", { name: "Download PNG" })
+        .evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight),
+    );
     const download = page.waitForEvent("download");
     await link("Download PNG");
     const file = await download;
@@ -68,6 +73,28 @@ async function test() {
     assert.equal(png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
     assert.equal(png.readUInt32BE(16), 1080);
     assert.equal(png.readUInt32BE(20), 1350);
+    const first = await preview.getAttribute("src");
+    await link("Dashboard");
+    await page.getByRole("heading", { name: "Recent Poster" }).waitFor();
+    assert.equal(await preview.getAttribute("src"), first);
+    const dashboardDownload = page.waitForEvent("download");
+    await link("Download PNG");
+    const downloaded = await dashboardDownload;
+    assert.deepEqual(await fs.readFile(await downloaded.path()), png);
+    await link("Workspace");
+    await page.getByRole("heading", { name: "Your poster is ready" }).waitFor();
+    assert.equal(await preview.getAttribute("src"), first);
+    if (process.env.CAPTURE)
+      await page.screenshot({
+        path: "/tmp/recent-desktop.png",
+        animations: "disabled",
+      });
+    await link("Business");
+    await page
+      .getByRole("heading", { name: "Business", exact: true })
+      .waitFor();
+    await link("Workspace");
+    assert.equal(await preview.getAttribute("src"), first);
     await button("Back to brief");
     await select.selectOption("0");
     await field("Reference image").setInputFiles({
@@ -81,12 +108,8 @@ async function test() {
     assert(sent[1].reference.startsWith("data:image/png;base64,"));
     assert.equal(sent.length, 2);
     await link("Dashboard");
-    await page
-      .getByText(
-        "Your dashboard is empty. Create and download posters from the Workspace. Posters are not saved after your session.",
-        { exact: true },
-      )
-      .waitFor();
+    await page.getByRole("heading", { name: "Recent Poster" }).waitFor();
+    assert.notEqual(await preview.getAttribute("src"), first);
     await link("About");
     await page.getByText("Meet the Creator").waitFor();
     await link("Workspace");
@@ -119,9 +142,18 @@ async function test() {
     ]) {
       assert.equal((await page.request.get(base + path)).status(), 404);
     }
+    await field("Poster idea").fill("Temporary test");
+    await button("Generate");
+    await preview.waitFor();
+    await page.close();
+    const reopened = await context.newPage();
+    await reopened.goto(base + "/dashboard");
+    await reopened.getByText(/Your dashboard is empty/).waitFor();
+    assert.equal(await reopened.getByAltText("Generated poster").count(), 0);
+    await reopened.close();
     assert.deepEqual(errors, []);
     console.log(
-      "PASS: navigation, businesses, selection, 2 mocked generations, PNG, independent tabs, refresh, mobile, removed routes",
+      "PASS: navigation, businesses, selection, 3 mocked generations, matching Dashboard and Workspace downloads, tab closure, independent tabs, refresh, mobile, removed routes",
     );
   } finally {
     await browser.close();

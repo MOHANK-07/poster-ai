@@ -40,7 +40,7 @@ async function test() {
         await page.evaluate(
           () =>
             document.documentElement.scrollWidth <= innerWidth &&
-            document.querySelector(".generating button").getBoundingClientRect()
+            document.querySelector(".generation-time").getBoundingClientRect()
               .bottom <= innerHeight,
         ),
       );
@@ -53,6 +53,7 @@ async function test() {
       await btn("Generate");
       await request;
       await status.waitFor();
+      assert.equal(await status.locator("button").count(), 0);
       await page.waitForTimeout(400);
     };
     await field.fill("Sunrise cafe");
@@ -86,6 +87,8 @@ async function test() {
     await requests[1].fulfill({ contentType: "image/png", body: png });
     await ready.waitFor();
     assert.equal(await status.count(), 0);
+    const first = await ready.getAttribute("src");
+    await page.getByText("Your poster is temporary").waitFor();
     await btn("Back to brief");
     await page.getByLabel("Reference image", { exact: true }).setInputFiles({
       name: "sample.png",
@@ -103,18 +106,82 @@ async function test() {
       await page.screenshot({ path: "/tmp/posterai-mobile.png" });
     await page.emulateMedia({ reducedMotion: "reduce" });
     assert.deepEqual(await animate(), []);
-    await btn("Stop waiting");
-    await page.getByText(/Stopped waiting/).waitFor();
-    await requests[2].abort().catch(() => {});
+    await requests[2].fulfill({
+      status: 502,
+      json: { error: { message: "Generation failed." } },
+    });
+    await page.getByText("Generation failed.", { exact: true }).waitFor();
     assert.equal(await status.count(), 0);
+    await btn("View recent poster");
+    assert.equal(await ready.getAttribute("src"), first);
+    await btn("Back to brief");
+    const navigate = async (name) => {
+      await btn("Navigation");
+      await page.getByRole("link", { name, exact: true }).click();
+    };
+    await navigate("Dashboard");
+    await page.getByRole("heading", { name: "Recent Poster" }).waitFor();
+    assert.equal(await ready.getAttribute("src"), first);
+    assert(await ready.evaluate((img) => img.complete && img.naturalWidth > 0));
+    await navigate("Workspace");
     await next();
-    await requests[3].fulfill({ contentType: "image/png", body: png });
+    const replacement = Buffer.from(
+      await page.evaluate(() => {
+        const canvas = document.createElement("canvas");
+        canvas.width = 320;
+        canvas.height = 400;
+        return canvas.toDataURL().split(",")[1];
+      }),
+      "base64",
+    );
+    await requests[3].fulfill({ contentType: "image/png", body: replacement });
     await ready.waitFor();
+    const latest = await ready.getAttribute("src");
+    assert.notEqual(first, latest);
+    assert(
+      await page
+        .getByRole("link", { name: "Download PNG" })
+        .evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight),
+    );
+    await page.waitForFunction(async (src) => {
+      try {
+        await fetch(src);
+        return false;
+      } catch {
+        return true;
+      }
+    }, first);
+    if (process.env.CAPTURE)
+      await page.screenshot({
+        path: "/tmp/recent-workspace.png",
+        animations: "disabled",
+        fullPage: true,
+      });
     assert.equal(await status.count(), 0);
     assert.equal(requests.length, 4);
+    await navigate("Dashboard");
+    await page.getByRole("heading", { name: "Recent Poster" }).waitFor();
+    assert.equal(await ready.getAttribute("src"), latest);
+    assert.equal(await ready.evaluate((img) => img.naturalWidth), 320);
+    assert.equal(
+      await page
+        .getByRole("link", { name: "Download PNG" })
+        .getAttribute("href"),
+      latest,
+    );
+    assert(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    if (process.env.CAPTURE)
+      await page.screenshot({ path: "/tmp/recent-mobile.png" });
+    await page.reload();
+    await page.getByText(/Your dashboard is empty/).waitFor();
+    assert.equal(await ready.count(), 0);
     assert.deepEqual(errors, []);
     console.log(
-      "PASS: animation, elapsed time, layout, navigation, error, retry, PNG, reference, tablet, mobile, reduced motion, stop waiting",
+      "PASS: animation without Stop, elapsed time, layout, navigation, failure recovery, poster replacement, reference, tablet, mobile, reduced motion, refresh",
     );
   } finally {
     await browser.close();

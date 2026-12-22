@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useLayoutEffect, useState, useRef } from "react";
 import Link from "next/link";
-import { ArrowUp, Plus, X, Sparkles, Download } from "lucide-react";
+import { ArrowUp, Plus, X, Sparkles } from "lucide-react";
 import { useVisit, checkImage } from "../components/visit";
+import RecentPoster from "../components/recent-poster";
 import Creating from "./creating";
 import Voice from "./voice";
 import Ratio, { presets } from "./ratio";
@@ -36,8 +37,10 @@ export default function Wizard() {
     lock,
     generation,
     setGeneration,
-    url,
-    setUrl,
+    recent,
+    setRecent,
+    showPreview,
+    setShowPreview,
   } = useVisit();
   const upload = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState("");
@@ -55,7 +58,7 @@ export default function Wizard() {
     resize();
     window.addEventListener("resize", resize);
     return () => window.removeEventListener("resize", resize);
-  }, [instructions, generation, url]);
+  }, [instructions, generation, showPreview]);
   useEffect(() => {
     if (!file) {
       setPreview("");
@@ -89,12 +92,8 @@ export default function Wizard() {
       );
       return;
     }
-    const controller = new AbortController();
-    const pending = { controller, started: Date.now() };
-    const signal = AbortSignal.any([
-      controller.signal,
-      AbortSignal.timeout(360000),
-    ]);
+    const pending = { started: Date.now() };
+    const signal = AbortSignal.timeout(360000);
     setGeneration({ ...pending, phase: "prepare" });
     lock.current = true;
     setError("");
@@ -144,7 +143,12 @@ export default function Wizard() {
         image.src = src;
         await image.decode();
         signal.throwIfAborted();
-        setUrl(src);
+        setRecent({
+          url: src,
+          width: image.naturalWidth,
+          height: image.naturalHeight,
+        });
+        setShowPreview(true);
       } catch {
         URL.revokeObjectURL(src);
         signal.throwIfAborted();
@@ -152,11 +156,9 @@ export default function Wizard() {
       }
     } catch {
       setError(
-        controller.signal.aborted
-          ? "Stopped waiting. The server may still finish this request."
-          : signal.aborted
-            ? "Generation timed out. Please try again later."
-            : "Could not complete generation. Check your connection and try again later.",
+        signal.aborted
+          ? "Generation timed out. Please try again later."
+          : "Could not complete generation. Check your connection and try again later.",
       );
     } finally {
       lock.current = false;
@@ -164,33 +166,11 @@ export default function Wizard() {
     }
   }
   if (generation) return <Creating />;
-  if (url)
+  if (recent && showPreview)
     return (
       <div className="desk stack poster-ready">
         <h1>Your poster is ready</h1>
-        <img
-          style={{
-            maxHeight: "60dvh",
-            maxWidth: "100%",
-            margin: "auto",
-            objectFit: "contain",
-          }}
-          width={width}
-          height={height}
-          alt="Generated poster"
-          src={url}
-        />
-        <p>
-          Download before refreshing, closing the tab or starting another
-          poster.
-        </p>
-        <div className="tools" style={{ justifyContent: "center" }}>
-          <a download="poster.png" href={url}>
-            <Download size={18} />
-            Download PNG
-          </a>
-          <button onClick={() => setUrl("")}>Back to brief</button>
-        </div>
+        <RecentPoster />
       </div>
     );
   return (
@@ -312,6 +292,11 @@ export default function Wizard() {
             </div>
           )}
           {error && <p role="alert">{error}</p>}
+          {recent && (
+            <button type="button" onClick={() => setShowPreview(true)}>
+              View recent poster
+            </button>
+          )}
           <div className="row">
             <label>
               Business (optional)

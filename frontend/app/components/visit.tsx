@@ -33,14 +33,19 @@ function useStateForVisit() {
   const [generation, setGeneration] = useState<{
     phase: "prepare" | "request" | "receive";
     started: number;
-    controller: AbortController;
   }>();
   const lock = useRef(false);
   const [error, setError] = useState("");
-  const [url, setUrl] = useState("");
+  // Editing the brief only hides the preview. Keep one decoded result per tab.
+  const [recent, setRecent] = useState<{
+    url: string;
+    width: number;
+    height: number;
+  }>();
+  const [showPreview, setShowPreview] = useState(false);
   useEffect(() => {
-    if (url) return () => URL.revokeObjectURL(url);
-  }, [url]);
+    if (recent) return () => URL.revokeObjectURL(recent.url);
+  }, [recent]);
   return {
     businesses,
     setBusinesses,
@@ -61,8 +66,10 @@ function useStateForVisit() {
     lock,
     error,
     setError,
-    url,
-    setUrl,
+    recent,
+    setRecent,
+    showPreview,
+    setShowPreview,
   };
 }
 const Context = createContext<ReturnType<typeof useStateForVisit> | null>(null);
