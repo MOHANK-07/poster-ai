@@ -87,8 +87,6 @@ cd frontend
 npm run dev -- --webpack --hostname 127.0.0.1 --port 3000
 ```
 
-Open [Workspace](http://localhost:3000) and [API health](http://localhost:8000/api/health). Run `./scripts/check-stack.sh` from the root to check both processes. Docker users can instead run `docker compose up --build` with Compose v2 after copying the environment template, skipping native dependency installs.
-
 ### Troubleshooting
 
 - **Missing venv or npm** — install Python 3.12 with its venv package and a supported Node version. Recreate the environment and run npm ci inside frontend.
